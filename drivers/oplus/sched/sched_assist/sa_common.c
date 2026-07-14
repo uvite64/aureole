@@ -922,7 +922,7 @@ bool im_mali(const char *comm)
 		const char *postfix = comm + 5;
 		return !strcmp(postfix, "event-hand") || !strcmp(postfix, "cmar-backe") ||
 			!strcmp(postfix, "mem-purge") || !strcmp(postfix, "cpu-comman") ||
-			!strcmp(postfix, "compiler");
+			!strcmp(postfix, "compiler") || !strcmp(postfix, "utility-wo");
 	}
 	return false;
 }
