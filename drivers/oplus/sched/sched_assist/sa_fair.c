@@ -339,6 +339,13 @@ bool should_ux_task_skip_eas(struct task_struct *p)
 }
 EXPORT_SYMBOL(should_ux_task_skip_eas);
 
+/* The ux state of the threads of the camera HAL can be ignored */
+static inline bool camera_ux_disabled(struct oplus_task_struct *ots)
+{
+	return global_sched_disable_camera_ux && !IS_ERR_OR_NULL(ots) &&
+		test_bit(IM_FLAG_CAMERAHAL_THREAD, &ots->im_flag);
+}
+
 void oplus_replace_next_task_fair(struct rq *rq, struct task_struct **p, struct sched_entity **se, bool *repick, bool simple)
 {
 	struct oplus_rq *orq = (struct oplus_rq *) rq->android_oem_data1;
@@ -387,6 +394,12 @@ void oplus_replace_next_task_fair(struct rq *rq, struct task_struct **p, struct 
 			continue;
 		}
 
+		if (camera_ux_disabled(ots)) {
+			update_ux_timeline_task_removal(orq, ots);
+			put_task_struct(temp);
+			continue;
+		}
+
 		*p = temp;
 		*se = &temp->se;
 		*repick = true;
@@ -423,8 +436,8 @@ inline void oplus_check_preempt_wakeup(struct rq *rq, struct task_struct *p, boo
 	if (likely(!global_sched_assist_enabled))
 		return;
 
-	wake_ux = test_task_ux(p);
-	curr_ux = test_task_ux(curr);
+	wake_ux = test_task_ux(p) && !camera_ux_disabled(get_oplus_task_struct(p));
+	curr_ux = test_task_ux(curr) && !camera_ux_disabled(ots);
 
 	if (!wake_ux && !curr_ux)
 		return;
@@ -489,6 +502,9 @@ EXPORT_SYMBOL(oplus_check_preempt_wakeup);
 
 	rq = task_rq(task);
 	orq = (struct oplus_rq *) rq->android_oem_data1;
+
+	if (camera_ux_disabled(ots))
+		return;
 
 	if (oplus_rbnode_empty(&ots->ux_entry) && (!oplus_rbtree_empty(&orq->ux_list))) {
 		resched_curr(rq);

@@ -38,6 +38,8 @@ int global_sched_assist_scene;
 EXPORT_SYMBOL(global_sched_assist_scene);
 int global_lowend_plat_opt;
 EXPORT_SYMBOL(global_lowend_plat_opt);
+int global_sched_disable_camera_ux;
+EXPORT_SYMBOL(global_sched_disable_camera_ux);
 
 pid_t global_ux_task_pid = -1;
 pid_t global_im_flag_pid = -1;
@@ -926,6 +928,31 @@ static ssize_t proc_lowend_plat_opt_read(struct file *file, char __user *buf,
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
 
+static ssize_t proc_sched_disable_camera_ux_write(struct file *file, const char __user *buf,
+		size_t count, loff_t *ppos)
+{
+	int err, val;
+
+	err = kstrtoint_from_user(buf, count, 10, &val);
+	if (err)
+		return err;
+
+	global_sched_disable_camera_ux = val;
+
+	return count;
+}
+
+static ssize_t proc_sched_disable_camera_ux_read(struct file *file, char __user *buf,
+		size_t count, loff_t *ppos)
+{
+	char buffer[20];
+	size_t len;
+
+	len = scnprintf(buffer, sizeof(buffer), "%d\n", global_sched_disable_camera_ux);
+
+	return simple_read_from_buffer(buf, count, ppos, buffer, len);
+}
+
 static const struct proc_ops proc_sched_assist_enabled_fops = {
 	.proc_write		= proc_sched_assist_enabled_write,
 	.proc_read		= proc_sched_assist_enabled_read,
@@ -977,6 +1004,12 @@ static const struct proc_ops proc_lowend_plat_opt_fops = {
 	.proc_lseek		= default_llseek,
 };
 
+static const struct proc_ops proc_sched_disable_camera_ux_fops = {
+	.proc_write		= proc_sched_disable_camera_ux_write,
+	.proc_read		= proc_sched_disable_camera_ux_read,
+	.proc_lseek		= default_llseek,
+};
+
 static const struct {
 	const char *name;
 	const struct proc_ops *ops;
@@ -990,6 +1023,7 @@ static const struct {
 	{ "im_flag_app",		&proc_im_flag_app_fops },
 	{ "sched_impt_task",		&proc_sched_impt_task_fops },
 	{ "lowend_plat_opt",		&proc_lowend_plat_opt_fops },
+	{ "sched_disable_camera_ux",	&proc_sched_disable_camera_ux_fops },
 };
 
 void oplus_sched_assist_proc_init(void)

@@ -100,6 +100,7 @@ extern pid_t save_audio_tgid;
 extern pid_t save_top_app_tgid;
 extern unsigned int top_app_type;
 extern int global_lowend_plat_opt;
+extern int global_sched_disable_camera_ux;
 
 /* define for boost threshold unit */
 #define BOOST_THRESHOLD_UNIT (51)
@@ -153,6 +154,7 @@ enum IM_FLAG_TYPE {
 	IM_FLAG_COMPRESS_THREAD = 17, /* compress thread skips locking protect */
 	IM_FLAG_RENDER_THREAD = 18,
 	IM_FLAG_LIGHT_THREAD,
+	IM_FLAG_CAMERAHAL_THREAD = 20,
 	MAX_IM_FLAG_TYPE,
 };
 
