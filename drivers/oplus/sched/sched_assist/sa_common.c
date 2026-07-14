@@ -275,7 +275,15 @@ void oplus_set_ux_state_lock(struct task_struct *t, int ux_state, bool need_lock
 	smp_mb__after_spinlock();
 	ots->ux_state = ux_state;
 
-	if (!(ux_state & SCHED_ASSIST_UX_MASK)) {
+	/* if ux is disabled, task only removed from list, not insert to list. */
+	if (unlikely(!global_sched_assist_enabled)) {
+		if (!oplus_rbnode_empty(&ots->ux_entry)) {
+			update_ux_timeline_task_removal(orq, ots);
+			put_task_struct(t);
+		}
+		ots->ux_priority = ux_state_to_priority(ux_state);
+		ots->ux_nice = ux_state_to_nice(ux_state);
+	} else if (!(ux_state & SCHED_ASSIST_UX_MASK)) {
 		if (!oplus_rbnode_empty(&ots->ux_entry)) {
 			lockdep_assert_held(&rq->lock);
 			update_ux_timeline_task_removal(orq, ots);
