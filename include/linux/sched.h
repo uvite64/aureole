@@ -846,7 +846,7 @@ struct task_struct {
 	/* Stalled due to lack of memory */
 	unsigned			in_memstall:1;
 #endif
-#ifdef CONFIG_LRU_GEN
+#if defined(CONFIG_LRU_GEN) && !defined(__GENKSYMS__)
 	/* whether the LRU algorithm may apply to this access */
 	unsigned			in_lru_fault:1;
 #endif

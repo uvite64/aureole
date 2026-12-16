@@ -126,7 +126,7 @@ struct mem_cgroup_per_node {
 	bool			on_tree;
 	struct mem_cgroup	*memcg;		/* Back pointer, we cannot */
 						/* use container_of	   */
-#ifdef CONFIG_LRU_GEN
+#if defined(CONFIG_LRU_GEN) && !defined(__GENKSYMS__)
 	/* MGLRU state of @lruvec */
 	struct lru_gen_struct	lrugen;
 	struct lru_gen_mm_state	mm_state;

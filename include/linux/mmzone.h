@@ -1049,7 +1049,7 @@ typedef struct pglist_data {
 	struct per_cpu_nodestat __percpu *per_cpu_nodestats;
 	atomic_long_t		vm_stat[NR_VM_NODE_STAT_ITEMS];
 
-#ifdef CONFIG_LRU_GEN
+#if defined(CONFIG_LRU_GEN) && !defined(__GENKSYMS__)
 	/* kswap mm walk data */
 	struct lru_gen_mm_walk	mm_walk;
 	/* MGLRU state of @__lruvec */
