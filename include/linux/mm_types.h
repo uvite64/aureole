@@ -3,7 +3,10 @@
 #define _LINUX_MM_TYPES_H
 
 #include <linux/mm_types_task.h>
+#ifndef __GENKSYMS__
+/* genksyms must see the same type completeness as before MGLRU */
 #include <linux/sched.h>
+#endif
 
 #include <linux/auxvec.h>
 #include <linux/list.h>
@@ -16,8 +19,10 @@
 #include <linux/page-flags-layout.h>
 #include <linux/workqueue.h>
 #include <linux/seqlock.h>
+#ifndef __GENKSYMS__
 #include <linux/nodemask.h>
 #include <linux/mmdebug.h>
+#endif
 #include <linux/android_kabi.h>
 
 #include <asm/mmu.h>
@@ -407,7 +412,7 @@ struct core_state {
 	struct completion startup;
 };
 
-#ifdef CONFIG_LRU_GEN
+#if defined(CONFIG_LRU_GEN) && !defined(__GENKSYMS__)
 /* MGLRU state of an mm, kept outside struct mm_struct */
 struct lru_gen_mm {
 	struct mm_struct *mm;
