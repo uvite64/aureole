@@ -156,6 +156,8 @@ static void update_burst_score(struct sched_entity *se) {
 
 	if (!entity_is_task(se)) return;
 	p = container_of(se, struct task_struct, se);
+	/* SCHED_IDLE keeps WEIGHT_IDLEPRIO, a penalty must not lift it */
+	if (task_has_idle_policy(p)) return;
 	prio = p->static_prio - MAX_RT_PRIO;
 	prev_prio = min(39, prio + se->burst_score);
 
