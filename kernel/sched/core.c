@@ -889,6 +889,10 @@ static void set_load_weight(struct task_struct *p)
 	int prio = p->static_prio - MAX_RT_PRIO;
 	struct load_weight lw;
 
+#ifdef CONFIG_SCHED_BORE
+	/* keep the burst penalty across a nice change */
+	prio = min(39, prio + p->se.burst_score);
+#endif
 	if (task_has_idle_policy(p)) {
 		lw.weight = scale_load(WEIGHT_IDLEPRIO);
 		lw.inv_weight = WMULT_IDLEPRIO;
