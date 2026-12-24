@@ -86,7 +86,7 @@ bool is_top(struct task_struct *p)
 
 	return css->id == TOPAPP;
 }
-
+EXPORT_SYMBOL_GPL(is_top);
 
 bool is_heavy_load_top_task(struct task_struct *p)
 {
