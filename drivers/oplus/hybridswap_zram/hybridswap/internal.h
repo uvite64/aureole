@@ -587,7 +587,6 @@ struct hybridswapd_operations {
 extern struct hybridswapd_operations *hybridswapd_ops;
 
 extern void hybridswapd_ops_init(struct hybridswapd_operations *ops);
-extern void hybridswapd_chp_ops_init(struct hybridswapd_operations *ops);
 #else
 static inline bool hybridswap_swapd_enabled(void) { return false; }
 #endif

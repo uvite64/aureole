@@ -747,30 +747,6 @@ static inline ssize_t meminfo_show(struct hybridswap_stat *stat, char *buf, ssiz
 	return size;
 }
 
-static inline ssize_t chp_meminfo_show(char *buf, ssize_t len)
-{
-	ssize_t size = 0;
-	unsigned long total_pages = hybridswapd_ops->zram_total_pages() << 2;
-
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n", "EST:", 0);
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n", "ESU_C:", 0);
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n", "ESU_O:", 0);
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n",
-			  "ZST:", total_pages);
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n",
-			  "ZSU_C:",
-			  hybridswapd_ops->zram_compressed_pages() << 2);
-	/*
-	 * zram_total_pages may equal to limit zram size not swap total, so
-	 * zram used pages may greater than zram_total_pages
-	 */
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n",
-			  "ZSU_O:",
-			  min(hybridswapd_ops->zram_used_pages() << 2,
-			      total_pages));
-	return size;
-}
-
 ssize_t hybridswap_stat_snap_show(struct device *dev,
 				  struct device_attribute *attr, char *buf)
 {
@@ -863,14 +839,6 @@ ssize_t hybridswap_meminfo_show(struct device *dev,
 {
 	struct hybridswap_stat *stat = NULL;
 
-#ifdef CONFIG_CONT_PTE_HUGEPAGE_64K_ZRAM
-	if (chp_supported) {
-		if (hybridswap_get_stat_obj())
-			return chp_meminfo_show(buf, PAGE_SIZE);
-		else
-			return 0;
-	}
-#endif
 	if (!hybridswap_core_enabled())
 		return 0;
 
@@ -2262,10 +2230,6 @@ void hybridswap_set_reclaim_in_enable(bool en)
 
 bool hybridswap_core_enabled(void)
 {
-#ifdef CONFIG_CONT_PTE_HUGEPAGE_64K_ZRAM
-	if (chp_supported)
-		return false;
-#endif
 	return !!atomic_read(&global_settings.enable);
 }
 
@@ -2650,35 +2614,12 @@ ssize_t backing_dev_show(struct device *dev,
 ssize_t hybridswap_loop_device_store(struct device *dev,
 				     struct device_attribute *attr, const char *buf, size_t len)
 {
-#ifdef CONFIG_CONT_PTE_HUGEPAGE_64K_ZRAM
-	struct zram *zram;
-
-	if (!chp_supported)
-		goto origin;
-
-	if (strncmp("chp", buf, 3) != 0) {
-		log_err("failed to set chp loop device\n");
-		return -EINVAL;
-	}
-
-	zram = dev_to_zram(dev);
-	down_write(&zram->init_lock);
-	if (!hybridswap_global_setting_init(zram))
-		log_err("setting init failed\n");
-	up_write(&zram->init_lock);
-	return len;
-origin:
-#endif
 	return backing_dev_store(dev, attr, buf, len);
 }
 
 ssize_t hybridswap_loop_device_show(struct device *dev,
 				    struct device_attribute *attr, char *buf)
 {
-#ifdef CONFIG_CONT_PTE_HUGEPAGE_64K_ZRAM
-	if (chp_supported)
-		return sprintf(buf, "chp\n");
-#endif
 	return backing_dev_show(dev, attr, buf);
 }
 

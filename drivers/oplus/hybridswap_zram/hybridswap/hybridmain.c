@@ -17,9 +17,6 @@
 #include "../zram_drv_internal.h"
 #include "internal.h"
 #include "hybridswap.h"
-#ifdef CONFIG_CONT_PTE_HUGEPAGE_64K_ZRAM
-#include "chp_ext.h"
-#endif /* CONFIG_OPLUS_FEATURE_SCHED_ASSIST */
 
 #define HS_AID_APP_START 10000 /* first app user */
 #define HS_AID_APP_END 19999   /* last app user */
@@ -290,26 +287,6 @@ static void mem_cgroup_css_offline_hook(void *data,
 	}
 }
 
-#ifdef CONFIG_CONT_PTE_HUGEPAGE_64K_ZRAM
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-extern bool test_task_ux(struct task_struct *task);
-#else
-static inline bool test_task_ux(struct task_struct *task)
-{
-	return false;
-}
-#endif /* CONFIG_OPLUS_FEATURE_SCHED_ASSIST */
-
-static void pcplist_add_cma_pages_bypass_hook(void *unused, int migratetype,
-					      bool *ok)
-{
-	if (migratetype == CHP_VH_FREE_ZRAM_IS_OK)
-		*ok = hybridswapd_ops->free_zram_is_ok();
-	else if (migratetype == CHP_VH_CURRENT_IS_UX)
-		*ok = test_task_ux(current);
-}
-#endif /* CONFIG_CONT_PTE_HUGEPAGE_64K_ZRAM */
-
 #define REGISTER_HOOK(name) do {					\
 	rc = register_trace_android_vh_##name(name##_hook, NULL);	\
 	if (rc) {							\
@@ -333,9 +310,6 @@ static int register_all_hooks(void)
 	REGISTER_HOOK(mem_cgroup_css_online);
 	/* mem_cgroup_css_offline_hook */
 	REGISTER_HOOK(mem_cgroup_css_offline);
-#ifdef CONFIG_CONT_PTE_HUGEPAGE_64K_ZRAM
-	REGISTER_HOOK(pcplist_add_cma_pages_bypass);
-#endif
 #ifdef CONFIG_HYBRIDSWAP_SWAPD
 	rc = register_trace_android_vh_rmqueue(hybridswapd_ops->vh_rmqueue, NULL);
 	if (rc) {
@@ -371,10 +345,6 @@ err_out_mem_cgroup_id_remove:
 err_out_tune_scan_type:
 	unregister_trace_android_vh_rmqueue(hybridswapd_ops->vh_rmqueue, NULL);
 err_out_rmqueue:
-#endif
-#ifdef CONFIG_CONT_PTE_HUGEPAGE_64K_ZRAM
-	UNREGISTER_HOOK(pcplist_add_cma_pages_bypass);
-err_out_pcplist_add_cma_pages_bypass:
 #endif
 	UNREGISTER_HOOK(mem_cgroup_css_offline);
 err_out_mem_cgroup_css_offline:
@@ -955,11 +925,9 @@ static int hybridswap_enable(struct zram **zram_arr)
 #endif
 
 #if defined(CONFIG_HYBRIDSWAP_CORE)
-	if (!chp_supported) {
-		ret = hybridswap_core_enable();
-		if (ret)
-			goto hybridswap_core_enable_fail;
-	}
+	ret = hybridswap_core_enable();
+	if (ret)
+		goto hybridswap_core_enable_fail;
 #endif
 	hybridswap_enabled = true;
 
@@ -1084,17 +1052,7 @@ int __init hybridswap_pre_init(void)
 	if (!hybridswapd_ops)
 		goto error_out;
 
-#ifdef CONFIG_CONT_PTE_HUGEPAGE_64K_ZRAM
-	if (chp_supported && chp_pool) {
-		log_info("init for hybridswapd_chp_ops");
-		hybridswapd_chp_ops_init(hybridswapd_ops);
-	} else {
-		log_info("init for hybridswapd_ops");
-		hybridswapd_ops_init(hybridswapd_ops);
-	}
-#else
 	hybridswapd_ops_init(hybridswapd_ops);
-#endif
 	hybridswapd_ops->pre_init();
 
 	ret = cgroup_add_legacy_cftypes(&memory_cgrp_subsys,
