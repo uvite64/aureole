@@ -207,11 +207,13 @@ static int __init horae_shell_init(void)
 {
 	int ret;
 
-	shell_proc_entry = proc_create("shell-temp", 0644, NULL, &proc_shell_fops);
+	shell_proc_entry = proc_create("shell-temp", 0664, NULL, &proc_shell_fops);
 	if (!shell_proc_entry) {
 		pr_err("shell-temp proc create failed\n");
 		return -EINVAL;
 	}
+	/* the system user of Android */
+	proc_set_user(shell_proc_entry, GLOBAL_ROOT_UID, KGIDT_INIT(1000));
 
 	ret = platform_driver_register(&horae_shell_platdrv);
 	if (ret)
