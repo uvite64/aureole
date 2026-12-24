@@ -12,10 +12,8 @@
 #include <linux/module.h>
 #include <linux/types.h>
 #include <trace/hooks/vmscan.h>
-#include <trace/events/vmscan.h>
 #include <linux/swap.h>
 #include <linux/proc_fs.h>
-#include <../../cpu/sched/sched_assist/sa_common.h>
 
 static int g_direct_swappiness = 60;
 static int g_swappiness = 160;
@@ -26,8 +24,6 @@ static struct proc_dir_entry *para_entry;
 
 static int g_kswapd_pid = -1;
 #define KSWAPD_COMM "kswapd0"
-
-static unsigned long g_allocstall_ux = 0;
 
 static int g_kcompactd_pid = -1;
 #define KCOMPACTD_COMM "kcompactd0"
@@ -52,12 +48,6 @@ static void zo_set_inactive_ratio(void *data, unsigned long *inactive_ratio, int
 	return;
 }
 
-static void count_ux_allocstall(void *data, int order, gfp_t gfp_flags)
-{
-	if (test_task_ux(current))
-		g_allocstall_ux += 1;
-}
-
 static int register_zram_opt_vendor_hooks(void)
 {
 	int ret = 0;
@@ -74,19 +64,12 @@ static int register_zram_opt_vendor_hooks(void)
 		goto out;
 	}
 
-	ret = register_trace_mm_vmscan_direct_reclaim_begin(count_ux_allocstall, NULL);
-	if (ret != 0) {
-		pr_err("register_trace_android_vh_test_ux_task failed! ret=%d\n", ret);
-		goto out;
-	}
-
 out:
 	return ret;
 }
 
 static void unregister_zram_opt_vendor_hooks(void)
 {
-	unregister_trace_mm_vmscan_direct_reclaim_begin(count_ux_allocstall, NULL);
 	unregister_trace_android_vh_tune_swappiness(zo_set_swappiness, NULL);
 	unregister_trace_android_vh_tune_inactive_ratio(zo_set_inactive_ratio, NULL);
 
@@ -270,5 +253,4 @@ module_param_named(direct_vm_swappiness, g_direct_swappiness, int, S_IRUGO | S_I
 module_param_named(kswapd_pid, g_kswapd_pid, int, S_IRUGO | S_IWUSR);
 module_param_named(kcompactd_pid, g_kcompactd_pid, int, S_IRUGO | S_IWUSR);
 module_param_named(hybridswapd_swappiness, g_hybridswapd_swappiness, int, S_IRUGO | S_IWUSR);
-module_param_named(allocstall_ux, g_allocstall_ux, ulong, S_IRUGO | S_IWUSR);
 MODULE_LICENSE("GPL v2");
