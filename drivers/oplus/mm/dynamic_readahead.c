@@ -56,13 +56,11 @@ static void adjust_readaround(void *data, unsigned int ra_pages, pgoff_t offset,
 
 static void adjust_readahead(void *data, struct readahead_control *ractl, unsigned long *max_pages)
 {
-	struct file_ra_state *ra = &ractl->file->f_ra;
-
 	if (!READ_ONCE(enable) || is_key_task(current))
 		return;
 
 	if (is_lowmem())
-		*max_pages = min_t(long, *max_pages, ra->ra_pages / 2);
+		*max_pages = max(*max_pages / 2, 1UL);
 }
 
 static int __init dynamic_readahead_init(void)
