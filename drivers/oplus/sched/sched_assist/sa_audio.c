@@ -25,8 +25,8 @@ int sa_audio_debug_enable;
 int sa_audio_threshold_util = 51;
 
 u64 perf_timer_slack_ns = 50000;
-struct list_head *debug_pids;
-DEFINE_MUTEX(debug_pids_mutex);
+static LIST_HEAD(debug_pids);
+static DEFINE_MUTEX(debug_pids_mutex);
 
 static void debug_systrace_c(u64 value, const char *tag)
 {
@@ -96,7 +96,7 @@ static void add_pid(int pid)
 	struct pid_node *pnode, *pos;
 
 	mutex_lock(&debug_pids_mutex);
-	list_for_each_entry(pos, debug_pids, list) {
+	list_for_each_entry(pos, &debug_pids, list) {
 		if (pos->pid == pid) {
 			mutex_unlock(&debug_pids_mutex);
 			return;
@@ -111,7 +111,7 @@ static void add_pid(int pid)
 	}
 	pnode->pid = pid;
 	INIT_LIST_HEAD(&pnode->list);
-	list_add_tail(&pnode->list, debug_pids);
+	list_add_tail(&pnode->list, &debug_pids);
 	mutex_unlock(&debug_pids_mutex);
 }
 
@@ -120,7 +120,7 @@ static void remove_pid(int pid)
 	struct pid_node *pos, *tmp;
 
 	mutex_lock(&debug_pids_mutex);
-	list_for_each_entry_safe(pos, tmp, debug_pids, list) {
+	list_for_each_entry_safe(pos, tmp, &debug_pids, list) {
 		if (pid == pos->pid) {
 			list_del(&pos->list);
 			kfree(pos);
@@ -135,63 +135,32 @@ static void pids_release(void)
 {
 	struct pid_node *pos, *tmp;
 
-	if (!debug_pids)
-		return;
-
 	mutex_lock(&debug_pids_mutex);
-	list_for_each_entry_safe(pos, tmp, debug_pids, list) {
+	list_for_each_entry_safe(pos, tmp, &debug_pids, list) {
 		list_del(&pos->list);
 		kfree(pos);
 	}
-	kfree(debug_pids);
-	debug_pids = NULL;
 	mutex_unlock(&debug_pids_mutex);
-}
-
-static bool pids_init(void)
-{
-	if (debug_pids)
-		return true;
-
-	mutex_lock(&debug_pids_mutex);
-	debug_pids = kzalloc(sizeof(struct list_head), GFP_KERNEL);
-	if (!debug_pids) {
-		ux_err("OOM when allocating audio debug_pids\n");
-		mutex_unlock(&debug_pids_mutex);
-		return false;
-	}
-	INIT_LIST_HEAD(debug_pids);
-	mutex_unlock(&debug_pids_mutex);
-	return true;
 }
 
 static int pids_clean_and_show(char *buffer, int size)
 {
 	int len = 0;
-	struct task_struct *task = NULL;
+	struct task_struct *task;
 	struct pid_node *pos, *tmp;
 
 	mutex_lock(&debug_pids_mutex);
-	list_for_each_entry_safe(pos, tmp, debug_pids, list) {
+	list_for_each_entry_safe(pos, tmp, &debug_pids, list) {
+		rcu_read_lock();
 		task = find_task_by_vpid(pos->pid);
-		if (task) {
-			get_task_struct(task);
-			if (!is_audio_task(task)) {
-				list_del(&pos->list);
-				kfree(pos);
-			} else {
-				len += scnprintf(buffer + len, size - len, "pid=%d comm=%s tgid=%d\n",
-					task->pid, task->comm, task->tgid);
-			}
-
-			put_task_struct(task);
-
-			if (len >= size) {
-				len = size;
-				buffer[len - 1] = '\0';
-				break;
-			}
+		if (is_audio_task(task)) {
+			len += scnprintf(buffer + len, size - len, "pid=%d comm=%s tgid=%d\n",
+				task->pid, task->comm, task->tgid);
+		} else {
+			list_del(&pos->list);
+			kfree(pos);
 		}
+		rcu_read_unlock();
 	}
 	mutex_unlock(&debug_pids_mutex);
 	return len;
@@ -260,12 +229,8 @@ static ssize_t proc_debug_write(struct file *file, const char __user *buf,
 		return count;
 
 	sa_audio_debug_enable = val;
-	if (sa_audio_debug_enable) {
-		if (!pids_init())
-			sa_audio_debug_enable = false;
-	} else {
+	if (!sa_audio_debug_enable)
 		pids_release();
-	}
 
 	return count;
 }
