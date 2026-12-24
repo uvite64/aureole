@@ -82,12 +82,6 @@ static struct ofb_stune_data app_stune_data = {
 	.boost_sf_migr_gpu = -1,
 };
 
-#ifdef CONFIG_ARCH_MEDIATEK
-u64 curr_frame_start;
-EXPORT_SYMBOL(curr_frame_start);
-u64 prev_frame_start;
-EXPORT_SYMBOL(prev_frame_start);
-#endif /* CONFIG_ARCH_MEDIATEK */
 
 static void fbg_update_ed_task_info(unsigned int type)
 {
@@ -167,13 +161,6 @@ static long ofb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			return ret;
 
 		if (data.stage == BOOST_FRAME_START) {
-#ifdef CONFIG_ARCH_MEDIATEK
-			u64 frame_start_time = ktime_get_ns();
-
-			if (curr_frame_start != frame_start_time)
-				prev_frame_start = curr_frame_start;
-			curr_frame_start = frame_start_time;
-#endif /* CONFIG_ARCH_MEDIATEK */
 
 			set_frame_state(FRAME_START);
 			rollover_frame_group_window(DEFAULT_FRAME_GROUP_ID);
