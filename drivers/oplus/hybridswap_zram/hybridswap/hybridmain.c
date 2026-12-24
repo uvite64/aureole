@@ -357,6 +357,25 @@ err_out_mem_cgroup_alloc:
 	return rc;
 }
 
+static void unregister_all_hooks(void)
+{
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_HEALTHINFO)
+	UNREGISTER_HOOK(shrink_node_memcgs);
+#endif /* CONFIG_OPLUS_FEATURE_HEALTHINFO */
+#ifdef CONFIG_HYBRIDSWAP_CORE
+	UNREGISTER_HOOK(mem_cgroup_id_remove);
+#endif
+#ifdef CONFIG_HYBRIDSWAP_SWAPD
+	unregister_trace_android_vh_tune_scan_type(hybridswapd_ops->vh_tune_scan_type, NULL);
+	unregister_trace_android_vh_rmqueue(hybridswapd_ops->vh_rmqueue, NULL);
+#endif
+	UNREGISTER_HOOK(mem_cgroup_css_offline);
+	UNREGISTER_HOOK(mem_cgroup_css_online);
+	UNREGISTER_HOOK(mem_cgroup_free);
+	UNREGISTER_HOOK(mem_cgroup_alloc);
+	tracepoint_synchronize_unregister();
+}
+
 unsigned long memcg_anon_pages(struct mem_cgroup *memcg)
 {
 	if (unlikely(!memcg))
@@ -1021,42 +1040,48 @@ int __init hybridswap_pre_init(void)
 		return ret;
 	}
 
-	ret = cgroup_add_legacy_cftypes(&memory_cgrp_subsys,
-			mem_cgroup_hybridswap_legacy_files);
-	if (ret) {
-		log_info("add mem_cgroup_hybridswap_legacy_files failed\n");
-		goto error_out;
-	}
-
 #ifdef CONFIG_HYBRIDSWAP_SWAPD
 	hybridswapd_ops = kzalloc(sizeof(struct hybridswapd_operations),
 				  GFP_KERNEL);
-	if (!hybridswapd_ops)
-		goto error_out;
+	if (!hybridswapd_ops) {
+		ret = -ENOMEM;
+		goto destroy_cache;
+	}
 
 	hybridswapd_ops_init(hybridswapd_ops);
 	hybridswapd_ops->pre_init();
-
-	ret = cgroup_add_legacy_cftypes(&memory_cgrp_subsys,
-					hybridswapd_ops->memcg_legacy_files);
-	if (ret) {
-		log_info("add mem_cgroup_swapd_legacy_files failed!\n");
-		goto fail_out;
-	}
 #endif
+
 	ret = register_all_hooks();
 	if (ret)
-		goto fail_out;
+		goto free_ops;
+
+	ret = cgroup_add_legacy_cftypes(&memory_cgrp_subsys,
+			mem_cgroup_hybridswap_legacy_files);
+	if (ret) {
+		log_err("add mem_cgroup_hybridswap_legacy_files failed\n");
+		goto unregister_hooks;
+	}
+
+	/* The files are there to stay, so from here on this must not fail */
+#ifdef CONFIG_HYBRIDSWAP_SWAPD
+	if (cgroup_add_legacy_cftypes(&memory_cgrp_subsys,
+				      hybridswapd_ops->memcg_legacy_files))
+		log_err("add mem_cgroup_swapd_legacy_files failed!\n");
+#endif
 
 	log_info("hybridswap inited success!\n");
 	return 0;
 
-fail_out:
+unregister_hooks:
+	unregister_all_hooks();
+free_ops:
 #ifdef CONFIG_HYBRIDSWAP_SWAPD
 	hybridswapd_ops->pre_deinit();
 	kfree(hybridswapd_ops);
+	hybridswapd_ops = NULL;
+destroy_cache:
 #endif
-error_out:
 	kmem_cache_destroy(hybridswap_cache);
 	hybridswap_cache = NULL;
 	return ret;
