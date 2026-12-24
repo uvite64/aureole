@@ -524,6 +524,9 @@ static void __exit kswapd_opt_exit(void)
 	remove_kswapd_debug_proc();
 	unregister_kswapd_load_stat();
 	remove_kswapd_load_stat_proc();
+
+	/* wait for the probes which are still running */
+	tracepoint_synchronize_unregister();
 	pr_info("%s exit\n", __func__);
 }
 
