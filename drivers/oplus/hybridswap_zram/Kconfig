@@ -36,7 +36,8 @@ config HYBRIDSWAP
 	  hybridswapd thread compresses the pages into zram, and can move
 	  the coldest part of zram to a backing device ("eswap").
 
-	  It does nothing until userspace enables it in sysfs.
+	  It does nothing until userspace enables it in sysfs, see
+	  Documentation/admin-guide/blockdev/hybridswap.rst.
 
 	  If unsure, say N.
 
