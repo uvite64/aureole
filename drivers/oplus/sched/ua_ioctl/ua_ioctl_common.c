@@ -10,7 +10,6 @@
 #include <linux/sysctl.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
-#include "../../../../fs/proc/internal.h"
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
 #include "../frame_boost/frame_boost.h"
 #endif
@@ -130,40 +129,47 @@ static const struct proc_ops cpu_ioctrl_fops = {
 
 static int __init ioctl_common_init(void)
 {
-	int ret = 0;
-	struct proc_dir_entry *pentry;
+	int ret;
 
 	/* Create UA common proc node */
 	ua_common_proc = proc_mkdir(UA_PROC_NODE, NULL);
-
-	pentry = proc_create("ua_ctrl", S_IRWXUGO, ua_common_proc, &cpu_ioctrl_fops);
-	if (!pentry)
+	if (!ua_common_proc)
 		return -ENOENT;
+
+	if (!proc_create("ua_ctrl", S_IRWXUGO, ua_common_proc, &cpu_ioctrl_fops)) {
+		ret = -ENOENT;
+		goto err_remove_ua;
+	}
 
 	/* Create frame boost proc node */
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
 	ret = frame_ioctl_init();
 	if (ret)
-		return ret;
+		goto err_remove_ua;
 #endif
 
 	ret = touch_ioctl_init();
 	if (ret)
-		return ret;
+		goto err_remove_frame;
 
+	return 0;
+
+err_remove_frame:
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
+	frame_ioctl_exit();
+#endif
+err_remove_ua:
+	proc_remove(ua_common_proc);
 	return ret;
 }
 
 static void __exit ioctl_common_exit(void)
 {
-	if (ua_common_proc != NULL)
-		remove_proc_entry(UA_PROC_NODE, NULL);
-
+	touch_ioctl_exit();
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
 	frame_ioctl_exit();
 #endif /* CONFIG_OPLUS_FEATURE_FRAME_BOOST */
-
-	touch_ioctl_exit();
+	proc_remove(ua_common_proc);
 }
 
 module_init(ioctl_common_init);

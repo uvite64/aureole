@@ -8,7 +8,6 @@
 #include <linux/sysctl.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
-#include "../../../../fs/proc/internal.h"
 
 #include "../sched_assist/sa_common.h"
 #include "../frame_boost/frame_boost.h"
@@ -809,48 +808,37 @@ static const struct proc_ops ofb_game_ed_info_fops = {
 #define GLOBAL_SYSTEM_GID KGIDT_INIT(1000)
 int frame_ioctl_init(void)
 {
-	int ret = 0;
 	struct proc_dir_entry *pentry;
 
 	frame_boost_proc = proc_mkdir(FRAMEBOOST_PROC_NODE, NULL);
+	if (!frame_boost_proc)
+		return -ENOENT;
 
-	pentry = proc_create("ctrl", S_IRWXUGO, frame_boost_proc, &ofb_ctrl_fops);
+	if (!proc_create("ctrl", S_IRWXUGO, frame_boost_proc, &ofb_ctrl_fops))
+		goto ERROR_INIT;
+
+	pentry = proc_create("sys_ctrl", S_IRWXUGO, frame_boost_proc, &ofb_sys_ctrl_fops);
 	if (!pentry)
 		goto ERROR_INIT;
+	proc_set_user(pentry, GLOBAL_SYSTEM_UID, GLOBAL_SYSTEM_GID);
 
-	pentry = proc_create("sys_ctrl", (S_IRWXU|S_IRWXG|S_IRWXO), frame_boost_proc, &ofb_sys_ctrl_fops);
-	if (!pentry) {
-		goto ERROR_INIT;
-	} else {
-		pentry->uid = GLOBAL_SYSTEM_UID;
-		pentry->gid = GLOBAL_SYSTEM_GID;
-	}
-
-	pentry = proc_create("stune_boost", (S_IRUGO|S_IWUSR|S_IWGRP), frame_boost_proc, &ofb_stune_boost_fops);
-	if (!pentry)
+	if (!proc_create("stune_boost", (S_IRUGO|S_IWUSR|S_IWGRP), frame_boost_proc, &ofb_stune_boost_fops))
 		goto ERROR_INIT;
 
-	pentry = proc_create("info", S_IRUGO, frame_boost_proc, &ofb_frame_group_info_fops);
-	if (!pentry)
+	if (!proc_create("info", S_IRUGO, frame_boost_proc, &ofb_frame_group_info_fops))
 		goto ERROR_INIT;
 
-	pentry = proc_create("game_ed_info", (S_IRUGO|S_IWUSR|S_IWGRP), frame_boost_proc, &ofb_game_ed_info_fops);
-	if (!pentry)
+	if (!proc_create("game_ed_info", (S_IRUGO|S_IWUSR|S_IWGRP), frame_boost_proc, &ofb_game_ed_info_fops))
 		goto ERROR_INIT;
 
-	return ret;
+	return 0;
 
 ERROR_INIT:
-	remove_proc_entry(FRAMEBOOST_PROC_NODE, NULL);
+	frame_ioctl_exit();
 	return -ENOENT;
 }
 
-int frame_ioctl_exit(void)
+void frame_ioctl_exit(void)
 {
-	int ret = 0;
-
-	if (frame_boost_proc != NULL)
-		remove_proc_entry(FRAMEBOOST_PROC_NODE, NULL);
-
-	return ret;
+	proc_remove(frame_boost_proc);
 }

@@ -173,5 +173,5 @@ struct ofb_frame_util_info {
 	_IOWR(OFB_EXTRA_MAGIC, NOTIFY_FRAME_START, struct ofb_frame_util_info)
 
 int frame_ioctl_init(void);
-int frame_ioctl_exit(void);
+void frame_ioctl_exit(void);
 #endif /* _FRAME_IOCTL_H_ */

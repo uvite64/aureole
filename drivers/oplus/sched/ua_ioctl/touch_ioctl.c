@@ -8,7 +8,6 @@
 #include <linux/sysctl.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
-#include "../../../../fs/proc/internal.h"
 #include <linux/input.h>
 #include <linux/slab.h>
 
@@ -19,7 +18,7 @@
 static struct proc_dir_entry *touch_boost_proc;
 
 static int cur_event;
-static spinlock_t	cur_event_lock;
+static DEFINE_SPINLOCK(cur_event_lock);
 
 
 static void touchboost_input_event(struct input_handle *handle,
@@ -150,32 +149,26 @@ static const struct proc_ops otb_touch_info_fops = {
 
 int touch_ioctl_init(void)
 {
-	int ret = 0;
-	struct proc_dir_entry *pentry;
+	int ret;
 
 	touch_boost_proc = proc_mkdir(TOUCHBOOST_PROC_NODE, NULL);
+	if (!touch_boost_proc)
+		return -ENOENT;
 
-	pentry = proc_create("touch_info", S_IRUGO, touch_boost_proc, &otb_touch_info_fops);
-	if (!pentry)
-		goto ERROR_INIT;
+	if (!proc_create("touch_info", S_IRUGO, touch_boost_proc, &otb_touch_info_fops)) {
+		proc_remove(touch_boost_proc);
+		return -ENOENT;
+	}
 
 	ret = input_register_handler(&touchboost_input_handler);
-
-	spin_lock_init(&cur_event_lock);
-
-	return 0;
-
-ERROR_INIT:
-	remove_proc_entry(TOUCHBOOST_PROC_NODE, NULL);
-	return -ENOENT;
-}
-
-int touch_ioctl_exit(void)
-{
-	int ret = 0;
-
-	if (touch_boost_proc != NULL)
-		remove_proc_entry(TOUCHBOOST_PROC_NODE, NULL);
+	if (ret)
+		proc_remove(touch_boost_proc);
 
 	return ret;
+}
+
+void touch_ioctl_exit(void)
+{
+	input_unregister_handler(&touchboost_input_handler);
+	proc_remove(touch_boost_proc);
 }
