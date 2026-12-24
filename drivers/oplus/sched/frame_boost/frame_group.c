@@ -101,7 +101,6 @@ static struct frame_group game_frame_boost_group;
 static DEFINE_RAW_SPINLOCK(inputmethod_fbg_lock);
 static struct frame_group inputmethod_frame_boost_group;
 
-static DEFINE_RAW_SPINLOCK(freq_protect_lock);
 
 static atomic_t fbg_initialized = ATOMIC_INIT(0);
 
@@ -1590,13 +1589,14 @@ static inline bool should_update_cpufreq(u64 wallclock, struct frame_group *grp,
 	return true;
 }
 
-static inline void cpufreq_update_util_wrap(struct rq *rq, unsigned int flags)
+/* The governor asks for the util of the groups, if it knows them */
+static inline void fbg_update_freq(struct rq *rq, unsigned int flags)
 {
-	unsigned long lock_flags;
+	void (*update_freq)(struct rq *rq, unsigned int flags);
 
-	raw_spin_lock_irqsave(&freq_protect_lock, lock_flags);
-	cpufreq_update_util(rq, flags);
-	raw_spin_unlock_irqrestore(&freq_protect_lock, lock_flags);
+	update_freq = READ_ONCE(fbg_hook.update_freq);
+	if (update_freq)
+		update_freq(rq, flags);
 }
 
 bool default_group_update_cpufreq(void)
@@ -1608,7 +1608,6 @@ bool default_group_update_cpufreq(void)
 	bool need_update_next_freq = false;
 	int prev_cpu, next_cpu;
 	struct oplus_sched_cluster *preferred_cluster = NULL;
-	struct rq *rq = NULL;
 	u64 wallclock = fbg_ktime_get_ns();
 
 	raw_spin_lock_irqsave(&def_fbg_lock, flags);
@@ -1642,23 +1641,11 @@ bool default_group_update_cpufreq(void)
 unlock:
 	raw_spin_unlock_irqrestore(&def_fbg_lock, flags);
 
-	if (need_update_prev_freq) {
-		rq = cpu_rq(prev_cpu);
-		if (fbg_hook.update_freq) {
-			fbg_hook.update_freq(rq, SCHED_CPUFREQ_DEF_FRAMEBOOST);
-		} else {
-			cpufreq_update_util_wrap(rq, SCHED_CPUFREQ_DEF_FRAMEBOOST);
-		}
-	}
+	if (need_update_prev_freq)
+		fbg_update_freq(cpu_rq(prev_cpu), SCHED_CPUFREQ_DEF_FRAMEBOOST);
 
-	if (need_update_next_freq) {
-		rq = cpu_rq(next_cpu);
-		if (fbg_hook.update_freq) {
-			fbg_hook.update_freq(rq, SCHED_CPUFREQ_DEF_FRAMEBOOST);
-		} else {
-			cpufreq_update_util_wrap(rq, SCHED_CPUFREQ_DEF_FRAMEBOOST);
-		}
-	}
+	if (need_update_next_freq)
+		fbg_update_freq(cpu_rq(next_cpu), SCHED_CPUFREQ_DEF_FRAMEBOOST);
 
 	return ret;
 }
@@ -1670,7 +1657,6 @@ bool sf_composition_update_cpufreq(struct task_struct *tsk)
 	unsigned long flags;
 	bool ret = false;
 	bool need_update = false;
-	struct rq *rq = NULL;
 	u64 wallclock = fbg_ktime_get_ns();
 
 	raw_spin_lock_irqsave(&sf_fbg_lock, flags);
@@ -1688,14 +1674,8 @@ bool sf_composition_update_cpufreq(struct task_struct *tsk)
 unlock:
 	raw_spin_unlock_irqrestore(&sf_fbg_lock, flags);
 
-	if (need_update) {
-		rq = task_rq(tsk);
-		if (fbg_hook.update_freq) {
-			fbg_hook.update_freq(rq, SCHED_CPUFREQ_SF_FRAMEBOOST);
-		} else {
-			cpufreq_update_util_wrap(rq, SCHED_CPUFREQ_SF_FRAMEBOOST);
-		}
-	}
+	if (need_update)
+		fbg_update_freq(task_rq(tsk), SCHED_CPUFREQ_SF_FRAMEBOOST);
 
 	return ret;
 }
@@ -1705,7 +1685,6 @@ void inputmethod_update_cpufreq(struct task_struct *tsk)
 	struct frame_group *grp = &inputmethod_frame_boost_group;
 	unsigned long flags;
 	bool need_update = false;
-	struct rq *rq = NULL;
 	u64 wallclock = fbg_ktime_get_ns();
 
 	raw_spin_lock_irqsave(&inputmethod_fbg_lock, flags);
@@ -1726,13 +1705,8 @@ void inputmethod_update_cpufreq(struct task_struct *tsk)
 unlock:
 	raw_spin_unlock_irqrestore(&inputmethod_fbg_lock, flags);
 
-	if (need_update) {
-		rq = task_rq(tsk);
-		if (fbg_hook.update_freq)
-			fbg_hook.update_freq(rq, SCHED_CPUFREQ_IMS_FRAMEBOOST);
-		else
-			cpufreq_update_util_wrap(rq, SCHED_CPUFREQ_IMS_FRAMEBOOST);
-	}
+	if (need_update)
+		fbg_update_freq(task_rq(tsk), SCHED_CPUFREQ_IMS_FRAMEBOOST);
 }
 EXPORT_SYMBOL_GPL(inputmethod_update_cpufreq);
 
