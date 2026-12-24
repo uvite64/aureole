@@ -164,9 +164,6 @@ memcg_hybs_t *hybridswap_cache_alloc(struct mem_cgroup *memcg, bool atomic)
 	u64 ret;
 	gfp_t flags = GFP_KERNEL;
 
-	if (memcg->android_oem_data1)
-		BUG();
-
 	if (atomic)
 		flags &= ~__GFP_DIRECT_RECLAIM;
 
