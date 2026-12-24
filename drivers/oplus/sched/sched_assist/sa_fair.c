@@ -412,8 +412,7 @@ inline void oplus_check_preempt_wakeup(struct rq *rq, struct task_struct *p, boo
 #ifdef CONFIG_LOCKING_PROTECT
 	if (!IS_ERR_OR_NULL(ots)) {
 		if (task_inlock(ots) && !task_skip_protect(p)) {
-			if (locking_protect_disable == false)
-				locking_wakeup_preepmt_enable = 1;
+
 			*nopreempt = true;
 			*preempt = false;
 			return;

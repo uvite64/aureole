@@ -39,9 +39,6 @@
 #include "trace_sched_assist.h"
 #include "sa_common.h"
 
-bool locking_protect_disable = false;
-
-unsigned int locking_wakeup_preepmt_enable;
 
 static DEFINE_PER_CPU(int, prev_locking_state);
 static DEFINE_PER_CPU(int, prev_locking_depth);
@@ -114,10 +111,6 @@ bool task_skip_protect(struct task_struct *p)
 #define MAX_PROTECT_NESTED_DEPTCH (8)
 bool task_inlock(struct oplus_task_struct *ots)
 {
-	if (locking_protect_disable ==  true) {
-		locking_wakeup_preepmt_enable = 0;
-		return false;
-	}
 
 	if (unlikely(ots->locking_depth >= MAX_PROTECT_NESTED_DEPTCH))
 		return false;
@@ -137,7 +130,7 @@ void enqueue_locking_thread(struct rq *rq, struct task_struct *p)
 	struct list_head *pos, *n;
 	unsigned long irqflag;
 
-	if (!rq || !p || locking_protect_disable)
+	if (!rq || !p)
 		return;
 
 	ots = get_oplus_task_struct(p);
@@ -175,7 +168,7 @@ void dequeue_locking_thread(struct rq *rq, struct task_struct *p)
 	struct list_head *pos, *n;
 	unsigned long irqflag;
 
-	if (!rq || !p || locking_protect_disable)
+	if (!rq || !p)
 		return;
 
 	ots = get_oplus_task_struct(p);
@@ -230,7 +223,7 @@ void oplus_replace_locking_task_fair(struct rq *rq, struct task_struct **p,
 	if (unlikely(!global_sched_assist_enabled))
 		return;
 
-	if (!rq || !p || !se || locking_protect_disable)
+	if (!rq || !p || !se)
 		return;
 
 	orq = (struct oplus_rq *)rq->android_oem_data1;

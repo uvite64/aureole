@@ -954,14 +954,6 @@ void sched_assist_target_comm(struct task_struct *task, const char *buf)
 	char comm[TASK_COMM_LEN];
 	strlcpy(comm, buf, TASK_COMM_LEN);
 
-#ifdef CONFIG_LOCKING_PROTECT
-	if (locking_protect_disable == false) {
-		if (strstr(buf, "kernel_net_tes")) {
-			locking_protect_disable = true;
-			locking_wakeup_preepmt_enable = 0;
-		}
-	}
-#endif
 
 	/* mali-event-handle need to keep ux enduringly */
 	if (im_mali(comm)) {
@@ -1326,9 +1318,6 @@ void android_vh_scheduler_tick_handler(void *unused, struct rq *rq)
 
 static int boost_kill = 1;
 module_param_named(boost_kill, boost_kill, uint, 0644);
-#ifdef CONFIG_LOCKING_PROTECT
-module_param_named(locking_wakeup_preepmt_enable, locking_wakeup_preepmt_enable, uint, 0644);
-#endif
 int get_grp(struct task_struct *p)
 {
 	struct cgroup_subsys_state *css;

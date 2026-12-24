@@ -20,8 +20,6 @@ void check_preempt_tick_handler_locking(struct task_struct *p,
 			unsigned long *ideal_runtime, bool *skip_preempt,
 			unsigned long delta_exec, struct cfs_rq *cfs_rq,
 			struct sched_entity *curr, unsigned int granularity);
-extern unsigned int locking_wakeup_preepmt_enable;
-extern bool locking_protect_disable;
 
 #endif /* _SCHED_ASSIST_LOCKING_H_ */
 #endif /* CONFIG_LOCKING_PROTECT */
