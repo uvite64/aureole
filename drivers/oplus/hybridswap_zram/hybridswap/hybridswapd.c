@@ -414,8 +414,8 @@ static ssize_t swapd_pressure_event_control(struct kernfs_open_file *of,
 {
 	int efd;
 	unsigned int level;
+	struct eventfd_ctx *ctx, *old;
 	struct fd efile;
-	int ret;
 
 	buf = strstrip(buf);
 	if (sscanf(buf, "%d %u", &efd, &level) != 2)
@@ -427,38 +427,36 @@ static ssize_t swapd_pressure_event_control(struct kernfs_open_file *of,
 	if (efd < 0)
 		return -EBADF;
 
-	mutex_lock(&pressure_event_lock);
 	efile = fdget(efd);
-	if (!efile.file) {
-		ret = -EBADF;
-		goto out;
-	}
-	swapd_press_efd[level] = eventfd_ctx_fileget(efile.file);
-	if (IS_ERR(swapd_press_efd[level])) {
-		ret = PTR_ERR(swapd_press_efd[level]);
-		goto out_put_efile;
-	}
+	if (!efile.file)
+		return -EBADF;
+
+	ctx = eventfd_ctx_fileget(efile.file);
 	fdput(efile);
+	if (IS_ERR(ctx))
+		return PTR_ERR(ctx);
+
+	mutex_lock(&pressure_event_lock);
+	old = swapd_press_efd[level];
+	swapd_press_efd[level] = ctx;
 	mutex_unlock(&pressure_event_lock);
+
+	if (old)
+		eventfd_ctx_put(old);
+
 	return nbytes;
-
-out_put_efile:
-	fdput(efile);
-out:
-	mutex_unlock(&pressure_event_lock);
-
-	return ret;
 }
 
 void swapd_pressure_report(enum swapd_pressure_level level)
 {
 	int ret;
 
-	if (swapd_press_efd[level] == NULL)
-		return;
-
-	ret = eventfd_signal(swapd_press_efd[level], 1);
-	log_info("SWAP-MM: level:%u, ret:%d ", level, ret);
+	mutex_lock(&pressure_event_lock);
+	if (swapd_press_efd[level]) {
+		ret = eventfd_signal(swapd_press_efd[level], 1);
+		log_info("SWAP-MM: level:%u, ret:%d\n", level, ret);
+	}
+	mutex_unlock(&pressure_event_lock);
 }
 
 static s64 swapd_pid_read(struct cgroup_subsys_state *css, struct cftype *cft)
