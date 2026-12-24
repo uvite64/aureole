@@ -78,7 +78,7 @@ static unsigned long zram_get_element(struct zram *zram, u32 index)
 	return zram->table[index].element;
 }
 
-inline unsigned long zram_page_state(struct zram *zram, int type)
+unsigned long zram_page_state(struct zram *zram, int type)
 {
 	switch (type) {
 	case ZRAM_STATE_TOTAL:
