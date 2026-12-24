@@ -35,6 +35,7 @@ the Linux memory management.
    nommu-mmap
    numa_memory_policy
    numaperf
+   oplus_mem
    pagemap
    soft-dirty
    transhuge
