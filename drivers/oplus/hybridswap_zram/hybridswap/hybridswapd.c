@@ -1171,7 +1171,8 @@ static int snapshotd(void *p)
 
 	while (!kthread_should_stop()) {
 		ret = wait_event_interruptible(snapshotd_wait,
-				atomic_read(&snapshotd_wait_flag));
+				atomic_read(&snapshotd_wait_flag) ||
+				kthread_should_stop());
 		if (ret)
 			continue;
 
@@ -1204,7 +1205,6 @@ static int snapshotd_run(void)
 static void snapshotd_exit(void)
 {
 	if (snapshotd_task) {
-		atomic_set(&snapshotd_wait_flag, 1);
 		kthread_stop(snapshotd_task);
 	}
 	snapshotd_task = NULL;
@@ -1679,7 +1679,8 @@ static int swapd(void *p)
 		u64 size, swapout_size = 0;
 
 		wait_event_freezable(hyb_task->swapd_wait,
-				atomic_read(&hyb_task->swapd_wait_flag));
+				atomic_read(&hyb_task->swapd_wait_flag) ||
+				kthread_should_stop());
 		atomic_set(&hyb_task->swapd_wait_flag, 0);
 		if (unlikely(kthread_should_stop()))
 			break;
@@ -1782,7 +1783,6 @@ static void swapd_stop(int nid)
 	hyb_task = PGDAT_ITEM_DATA(pgdata);
 	swapd = hyb_task->swapd;
 	if (swapd) {
-		atomic_set(&hyb_task->swapd_wait_flag, 1);
 		kthread_stop(swapd);
 		hyb_task->swapd = NULL;
 	}
