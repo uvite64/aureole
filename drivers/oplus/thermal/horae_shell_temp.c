@@ -137,7 +137,7 @@ static ssize_t proc_shell_write(struct file *filp, const char __user *buf,
 				size_t count, loff_t *pos)
 {
 	int ret, temp, len;
-	unsigned int index = 0;
+	unsigned int index;
 	char tmp[BUF_LEN + 1];
 	unsigned long flags;
 
@@ -150,7 +150,7 @@ static ssize_t proc_shell_write(struct file *filp, const char __user *buf,
 	ret = copy_from_user(tmp, buf, len);
 	if (ret) {
 		pr_err("copy_from_user failed, ret=%d\n", ret);
-		return count;
+		return -EFAULT;
 	}
 
 	if (tmp[len - 1] == '\n')
@@ -158,15 +158,15 @@ static ssize_t proc_shell_write(struct file *filp, const char __user *buf,
 	else
 		tmp[len] = '\0';
 
-	ret = sscanf(tmp, "%d %d", &index, &temp);
+	ret = sscanf(tmp, "%u %d", &index, &temp);
 	if (ret < 2) {
 		pr_err("write failed, ret=%d\n", ret);
-		return count;
+		return -EINVAL;
 	}
 
 	if (index >= SHELL_MAX) {
 		pr_err("write invalid para\n");
-		return count;
+		return -EINVAL;
 	}
 
 	spin_lock_irqsave(&horae_lock, flags);
