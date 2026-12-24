@@ -869,8 +869,8 @@ static struct task_struct* remove_binder_from_frame_group(struct task_struct *bi
 	grp->binder_thread_num--;
 
 	if (grp->binder_thread_num < 0)
-		ofb_err("group binder num is less than 0, binder_num=%d, group_id=%d, prio=%d",
-			grp->binder_thread_num, get_frame_group_id(grp), binder->prio);
+		printk_deferred(KERN_ERR "frame boost: binder_num=%d of group %d is less than 0\n",
+			grp->binder_thread_num, get_frame_group_id(grp));
 
 	/*BUG: 7976822*/
 	/*put_task_struct(binder);*/
@@ -1091,10 +1091,8 @@ static inline u64 scale_exec_time(u64 delta, struct rq *rq)
 	cur_freq = get_cur_freq(cpu);
 	max_freq = get_max_freq(cpu);
 
-	if (unlikely(cur_freq <= 0) || unlikely(max_freq <= 0) || unlikely(cur_freq > max_freq)) {
-		ofb_err("cpu=%d cur_freq=%lu max_freq=%lu\n", cpu, cur_freq, max_freq);
+	if (unlikely(cur_freq <= 0) || unlikely(max_freq <= 0) || unlikely(cur_freq > max_freq))
 		return delta;
-	}
 
 	task_exec_scale = DIV64_U64_ROUNDUP(cur_freq *
 				arch_scale_cpu_capacity(cpu),
@@ -1111,11 +1109,8 @@ static s64 update_window_start(u64 wallclock, struct frame_group *grp, int group
 
 	delta = wallclock - grp->window_start;
 
-	if (delta <= 0) {
-		ofb_debug("wallclock=%llu is lesser than window_start=%llu, group_id=%d",
-			wallclock, grp->window_start, group_id);
+	if (delta <= 0)
 		return delta;
-	}
 
 	grp->window_start = wallclock;
 	grp->prev_window_size = grp->window_size;
@@ -1760,12 +1755,8 @@ static void update_frame_group_util(struct task_struct *p, u64 running,
 	frame_grp_with_lock_assert(grp);
 
 	window_start = grp->window_start;
-	if (unlikely(wallclock < window_start)) {
-		ofb_debug("failed to update util with wc=%llu ws=%llu\n",
-			wallclock,
-			window_start);
+	if (unlikely(wallclock < window_start))
 		return;
-	}
 
 	delta_wc_ws = wallclock - window_start;
 
@@ -1779,11 +1770,8 @@ static void update_frame_group_util(struct task_struct *p, u64 running,
 			return;
 
 		adjusted_running = wallclock - grp->mark_start;
-		if (unlikely(adjusted_running <= 0)) {
-			ofb_debug("adjusted_running <= 0 with wc=%llu ms=%llu\n",
-				wallclock, grp->mark_start);
+		if (unlikely(adjusted_running <= 0))
 			return;
-		}
 
 		if (unlikely(sysctl_frame_boost_debug)) {
 			trace_printk("raw_running=%llu, adjusted_running=%llu,"

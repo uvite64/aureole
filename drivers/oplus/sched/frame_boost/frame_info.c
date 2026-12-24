@@ -153,8 +153,6 @@ int set_frame_margin(int margin_ms)
 	max_margin = interval_ms;
 	min_margin = -1 * (interval_ms >> 1);
 	if (margin_ms < min_margin || margin_ms > max_margin) {
-		ofb_err("invalid frame margin %d, max is %d, min is %d",
-			margin_ms, min_margin, max_margin);
 		raw_spin_unlock_irqrestore(&frame_info_lock, flags);
 		return -EINVAL;
 	}
