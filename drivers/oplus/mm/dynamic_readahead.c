@@ -19,9 +19,9 @@
 #include "../sched/sched_assist/sa_common.h"
 
 static unsigned long long high_wm = 0;
-/* true by default, false when oplus_bsp_dynamic_readahead.enable=N in cmdline */
 static bool enable = true;
-module_param(enable, bool, S_IRUGO | S_IWUSR);
+module_param(enable, bool, 0644);
+MODULE_PARM_DESC(enable, "Read ahead less in the background when memory is low");
 
 static bool is_key_task(struct task_struct *tsk)
 {
@@ -36,7 +36,7 @@ static inline bool is_lowmem(void)
 static void adjust_readaround(void *data, unsigned int ra_pages, pgoff_t offset,
 		pgoff_t *start, unsigned int *size, unsigned int *async_size)
 {
-	if (is_key_task(current))
+	if (!READ_ONCE(enable) || is_key_task(current))
 		return;
 
 	if (is_lowmem()) {
@@ -51,7 +51,7 @@ static void adjust_readahead(void *data, struct readahead_control *ractl, unsign
 {
 	struct file_ra_state *ra = &ractl->file->f_ra;
 
-	if (is_key_task(current))
+	if (!READ_ONCE(enable) || is_key_task(current))
 		return;
 
 	if (is_lowmem())
@@ -63,11 +63,6 @@ static int __init dynamic_readahead_init(void)
 	int ret = 0;
 	struct pglist_data *pgdat = NODE_DATA(first_online_node);
 	struct zone *zone;
-
-	if (!enable) {
-		pr_err("oplus_bsp_dynamic_readahead is disabled in cmdline\n");
-		return 0;
-	}
 
 	for (zone = pgdat->node_zones;
 	     zone < pgdat->node_zones + MAX_NR_ZONES; zone++)
