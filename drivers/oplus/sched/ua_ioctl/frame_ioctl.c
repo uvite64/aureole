@@ -771,7 +771,7 @@ static ssize_t proc_game_ed_info_write(struct file *file, const char __user *buf
 	int ed_duration;
 	int ed_user_pid;
 
-	ret = simple_write_to_buffer(buffer, sizeof(buffer), ppos, buf, count);
+	ret = simple_write_to_buffer(buffer, sizeof(buffer) - 1, ppos, buf, count);
 	if (ret <= 0)
 		return ret;
 
