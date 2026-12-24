@@ -2198,6 +2198,11 @@ static int __init zram_init(void)
 	int ret;
 	int inx = 0;
 
+	if (num_devices > ZRAM_TYPE_MAX) {
+		pr_err("Invalid value for num_devices: %u\n", num_devices);
+		return -EINVAL;
+	}
+
 	ret = cpuhp_setup_state_multi(CPUHP_ZCOMP_PREPARE, "block/zram:prepare",
 				      zcomp_cpu_up_prepare, zcomp_cpu_dead);
 	if (ret < 0)
