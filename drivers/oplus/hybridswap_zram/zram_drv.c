@@ -1323,7 +1323,6 @@ static int __zram_bvec_write(struct zram *zram, struct bio_vec *bvec,
 	unsigned long alloced_pages;
 	unsigned long handle = 0;
 	unsigned int comp_len = 0;
-	unsigned int first_compress_comp_len = 0;
 	void *src, *dst, *mem;
 	struct zcomp_strm *zstrm;
 	struct page *page = bvec->bv_page;
@@ -1344,11 +1343,6 @@ compress_again:
 	zstrm = zcomp_stream_get(zram->comp);
 	src = kmap_atomic(page);
 	ret = zcomp_compress(zstrm, src, &comp_len);
-	if(unlikely(first_compress_comp_len) && (first_compress_comp_len != comp_len) ) {
-		pr_err("%s %d current->comm:%s bvec->bv_len:%ld bvec->bv_page:%lx src:%lx,dst:%lx comp_len = %u, first_compress_comp_len = %u, index:%d PageLocked:%d\n",
-			__func__, __LINE__,current->comm, bvec->bv_len, bvec->bv_page, src, zstrm->buffer,comp_len, first_compress_comp_len, index, PageLocked(bvec->bv_page));
-		WARN_ON(1);
-	}
 	kunmap_atomic(src);
 
 	if (unlikely(ret)) {
@@ -1389,10 +1383,8 @@ compress_again:
 		if (!handle)
 			return -ENOMEM;
 
-		if (comp_len != PAGE_SIZE){
-			first_compress_comp_len = comp_len;
+		if (comp_len != PAGE_SIZE)
 			goto compress_again;
-		}
 
 		/*
 		 * If the page is not compressible, you need to acquire the lock and
