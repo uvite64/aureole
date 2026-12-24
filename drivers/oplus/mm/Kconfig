@@ -2,6 +2,17 @@
 config OPLUS_MEM_PROC
 	tristate
 
+config OPLUS_FEATURE_DYNAMIC_READAHEAD
+	tristate "Less readahead for tasks in the background"
+	depends on ANDROID_VENDOR_HOOKS && OPLUS_FEATURE_SCHED_ASSIST
+	help
+	  While the free memory is below the high watermarks, tasks in the
+	  background only read ahead half as much. This leaves more of the
+	  page cache to the app on the screen.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called oplus_bsp_dynamic_readahead.
+
 config OPLUS_FEATURE_KSWAPD_OPT
 	tristate "Kswapd tuning for costly allocations"
 	depends on ANDROID_VENDOR_HOOKS && PROC_FS

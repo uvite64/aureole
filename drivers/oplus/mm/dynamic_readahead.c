@@ -5,94 +5,27 @@
 
 #define pr_fmt(fmt) "dynamic_readahead: " fmt
 
-#include <linux/module.h>
-#include <trace/hooks/vmscan.h>
-#include <trace/hooks/mm.h>
-#include <linux/swap.h>
-#include <linux/proc_fs.h>
-#include <linux/gfp.h>
-#include <linux/types.h>
-#include <linux/printk.h>
 #include <linux/cgroup.h>
-#include <linux/kernel.h>
-#include <linux/version.h>
-#include <linux/vmstat.h>
-#include <linux/oom.h>
-#include <linux/poll.h>
-#include <linux/sched.h>
-#include <linux/spinlock.h>
-#include <uapi/linux/sched/types.h>
-#include <linux/cpufreq.h>
+#include <linux/fs.h>
 #include <linux/mm.h>
-#include <linux/mm_inline.h>
-#include <linux/pagemap.h>
-#include <linux/page-flags.h>
-#include <linux/pageblock-flags.h>
-#include <linux/debugfs.h>
-#include <linux/memcontrol.h>
-#include <linux/mm_types.h>
-#include <linux/kasan.h>
-#include <linux/page_owner.h>
-#include <linux/page_ref.h>
 #include <linux/mmzone.h>
+#include <linux/module.h>
+#include <linux/pagemap.h>
+#include <linux/printk.h>
 #include <linux/sched/rt.h>
-#include "../../mm/internal.h"
+#include <linux/vmstat.h>
+#include <trace/hooks/mm.h>
 
-#include <../../cpu/sched/sched_assist/sa_common.h>
-#include <../../cpu/sched/sched_info/osi_healthinfo.h>
-
+#include "../sched/sched_assist/sa_common.h"
 
 static unsigned long long high_wm = 0;
 /* true by default, false when oplus_bsp_dynamic_readahead.enable=N in cmdline */
-bool enable = true;
+static bool enable = true;
 module_param(enable, bool, S_IRUGO | S_IWUSR);
-
-struct pglist_data *first_online_pgdat(void)
-{
-	return NODE_DATA(first_online_node);
-}
-
-struct pglist_data *next_online_pgdat(struct pglist_data *pgdat)
-{
-	int nid = next_online_node(pgdat->node_id);
-
-	if (nid == MAX_NUMNODES)
-		return NULL;
-	return NODE_DATA(nid);
-}
-
-struct zone *next_zone(struct zone *zone)
-{
-	pg_data_t *pgdat = zone->zone_pgdat;
-
-	if (zone < pgdat->node_zones + MAX_NR_ZONES - 1)
-		zone++;
-	else {
-		pgdat = next_online_pgdat(pgdat);
-		if (pgdat)
-			zone = pgdat->node_zones;
-		else
-			zone = NULL;
-	}
-	return zone;
-}
-
-inline int task_is_fg(struct task_struct *tsk)
-{
-	int cur_uid;
-	cur_uid = task_uid(tsk).val;
-
-	if (is_fg(cur_uid))
-		return 1;
-	return 0;
-}
 
 static bool is_key_task(struct task_struct *tsk)
 {
-	return (
-		test_task_ux(tsk) ||
-		task_is_fg(tsk) ||
-		rt_task(tsk));
+	return test_task_ux(tsk) || is_top(tsk) || rt_task(tsk);
 }
 
 static inline bool is_lowmem(void)
@@ -128,16 +61,17 @@ static void adjust_readahead(void *data, struct readahead_control *ractl, unsign
 static int __init dynamic_readahead_init(void)
 {
 	int ret = 0;
-	struct zone *zone = NULL;
+	struct pglist_data *pgdat = NODE_DATA(first_online_node);
+	struct zone *zone;
 
 	if (!enable) {
 		pr_err("oplus_bsp_dynamic_readahead is disabled in cmdline\n");
 		return 0;
 	}
 
-	for_each_zone(zone) {
+	for (zone = pgdat->node_zones;
+	     zone < pgdat->node_zones + MAX_NR_ZONES; zone++)
 		high_wm += high_wmark_pages(zone);
-	}
 
 	ret = register_trace_android_vh_tune_mmap_readaround(adjust_readaround, NULL);
 	if (ret != 0) {
@@ -166,5 +100,5 @@ static void __exit dynamic_readahead_exit(void)
 module_init(dynamic_readahead_init);
 module_exit(dynamic_readahead_exit);
 
+MODULE_DESCRIPTION("Less readahead for tasks in the background");
 MODULE_LICENSE("GPL v2");
-
