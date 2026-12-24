@@ -216,6 +216,8 @@ static ssize_t proc_ux_task_write(struct file *file, const char __user *buf,
 
 			if (pid > 0 && pid <= PID_MAX_DEFAULT)
 				global_ux_task_pid = pid;
+
+			return count;
 		}
 
 		return -EFAULT;
