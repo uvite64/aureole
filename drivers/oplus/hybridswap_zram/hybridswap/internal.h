@@ -287,7 +287,6 @@ struct hybridswap_io {
 struct hybridswap_io_req {
 	struct hybridswap_io io_para;
 	struct kref refcount;
-	struct mutex refmutex;
 	struct wait_queue_head io_wait;
 	atomic_t extent_inflight;
 	struct completion io_end_flag;
