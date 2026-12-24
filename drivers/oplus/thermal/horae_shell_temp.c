@@ -214,9 +214,11 @@ static const struct file_operations proc_shell_fops = {
 };
 #endif
 
+static struct proc_dir_entry *shell_proc_entry;
+
 static int __init horae_shell_init(void)
 {
-	struct proc_dir_entry *shell_proc_entry;
+	int ret;
 
 	shell_proc_entry = proc_create("shell-temp", 0666, NULL, &proc_shell_fops);
 	if (!shell_proc_entry) {
@@ -226,12 +228,17 @@ static int __init horae_shell_init(void)
 
 	spin_lock_init(&horae_lock);
 
-	return platform_driver_register(&horae_shell_platdrv);
+	ret = platform_driver_register(&horae_shell_platdrv);
+	if (ret)
+		proc_remove(shell_proc_entry);
+
+	return ret;
 }
 
 static void __exit horae_shell_exit(void)
 {
 	platform_driver_unregister(&horae_shell_platdrv);
+	proc_remove(shell_proc_entry);
 }
 
 
