@@ -48,9 +48,6 @@ static DEFINE_PER_CPU(int, prev_locking_depth);
 #define LK_STATE_LOCK    (1)
 #define LK_STATE_INVALID (2)
 #define LK_TICK_HIT_MAX  (2)
-#ifdef CONFIG_BLOCKIO_UX_OPT
-#define HOOKS_SET_UX_SIGN (1)
-#endif
 void locking_state_systrace_c(unsigned int cpu, struct task_struct *p)
 {
 	struct oplus_task_struct *ots;
@@ -331,18 +328,6 @@ static void android_vh_rtmutex_wait_start_handler(void *unused, struct rt_mutex 
 static void record_lock_start_end_handler(void *unused,
 			struct task_struct *tsk, unsigned long settime)
 {
-#ifdef CONFIG_BLOCKIO_UX_OPT
-	/* settime = HOOKS_SET_UX_SIGN mean: set tsk to ux type*/
-	if (settime == HOOKS_SET_UX_SIGN) {
-		struct oplus_task_struct *ots = get_oplus_task_struct(tsk);
-
-		if (IS_ERR_OR_NULL(ots))
-			return;
-
-		ots->ux_state = SA_TYPE_LIGHT;
-		return;
-	}
-#endif
 	update_locking_time(settime, true);
 }
 
@@ -354,14 +339,12 @@ static void record_lock_start_handler(void *unused,
 		update_locking_time(settime, true);
 }
 
-#ifdef CONFIG_PCPU_RWSEM_LOCKING_PROTECT
 static void percpu_rwsem_wq_add_handler(void *unused,
 			struct percpu_rw_semaphore *sem, bool reader)
 {
 	if(likely(reader))
 		update_locking_time(jiffies, false);
 }
-#endif
 
 static void android_vh_alter_rwsem_list_add_handler(void *unused, struct rwsem_waiter *waiter,
 			struct rw_semaphore *sem, bool *already_on_list)
@@ -426,7 +409,6 @@ static int register_dstate_opt_vendor_hooks(void)
 		goto out2;
 	}
 
-#ifdef CONFIG_PCPU_RWSEM_LOCKING_PROTECT
 	ret = register_trace_android_vh_record_pcpu_rwsem_starttime(
 					record_lock_start_end_handler, NULL);
 	if (ret != 0) {
@@ -440,7 +422,6 @@ static int register_dstate_opt_vendor_hooks(void)
 		pr_err("percpu_rwsem_wq_add failed! ret=%d\n", ret);
 		goto out4;
 	}
-#endif
 
 	ret = register_trace_android_vh_alter_rwsem_list_add(
 			android_vh_alter_rwsem_list_add_handler, NULL);
@@ -472,14 +453,12 @@ static int register_dstate_opt_vendor_hooks(void)
 	return ret;
 
 out5:
-#ifdef CONFIG_PCPU_RWSEM_LOCKING_PROTECT
 	unregister_trace_android_vh_percpu_rwsem_wq_add(
 					percpu_rwsem_wq_add_handler, NULL);
 out4:
 	unregister_trace_android_vh_record_pcpu_rwsem_starttime(
 				record_lock_start_end_handler, NULL);
 out3:
-#endif
 	unregister_trace_android_vh_record_rwsem_lock_starttime(
 				record_lock_start_handler, NULL);
 out2:
@@ -500,12 +479,10 @@ static void unregister_dstate_opt_vendor_hooks(void)
 			android_vh_mutex_wait_start_handler, NULL);
 	unregister_trace_android_vh_alter_rwsem_list_add(
 			android_vh_alter_rwsem_list_add_handler, NULL);
-#ifdef CONFIG_PCPU_RWSEM_LOCKING_PROTECT
 	unregister_trace_android_vh_percpu_rwsem_wq_add(
 					percpu_rwsem_wq_add_handler, NULL);
 	unregister_trace_android_vh_record_pcpu_rwsem_starttime(
 			record_lock_start_end_handler, NULL);
-#endif
 	unregister_trace_android_vh_record_mutex_lock_starttime(
 			record_lock_start_end_handler, NULL);
 	unregister_trace_android_vh_record_rtmutex_lock_starttime(

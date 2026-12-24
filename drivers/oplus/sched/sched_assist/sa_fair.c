@@ -14,17 +14,8 @@
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
 #include <../kernel/oplus_cpu/sched/frame_boost/frame_group.h>
 #endif
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_oplus_cap)
-#include "../eas_opt/oplus_cap.h"
-#endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-#include "sa_balance.h"
-#endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-#include "sa_pipeline.h"
-#endif
 
 #include <trace_sched_assist.h>
 #ifdef CONFIG_LOCKING_PROTECT
@@ -35,12 +26,6 @@ extern unsigned int sysctl_sched_latency;
 
 #define MS_TO_NS (1000000)
 
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-#define NR_IMBALANCE_THRESHOLD (24)
-struct cpumask nr_mask;
-DEFINE_PER_CPU(struct task_count_rq, task_lb_count);
-EXPORT_PER_CPU_SYMBOL(task_lb_count);
-#endif
 
 static inline struct task_struct *task_of(struct sched_entity *se)
 {
@@ -139,12 +124,6 @@ bool should_ux_task_skip_cpu(struct task_struct *task, unsigned int dst_cpu)
 	if (!test_task_ux(task))
 		return false;
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-	if (oplus_pipeline_task_skip_cpu(task, dst_cpu)) {
-		reason = -1;
-		goto skip;
-	}
-#endif
 
 	if (!is_ux_task_prefer_cpu_for_scene(task, dst_cpu)) {
 		reason = 0;
@@ -224,20 +203,15 @@ static inline bool task_fits_max(struct task_struct *p, int dst_cpu)
 {
 	unsigned long capacity = 0;
 
-#ifdef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
-	capacity = capacity_orig_of(dst_cpu);
-#else
 	struct rq *rq = cpu_rq(dst_cpu);
 
 	capacity = rq->cpu_capacity;
-#endif
 
 	return task_fits_capacity(p, capacity);
 }
 
 
 /* Todo:  @bug:7901603 This function needs to be put into is_ux_task_prefer_cpu_for_scene */
-#ifdef CONFIG_ARCH_MEDIATEK
 static inline bool ux_eas_skip_little_cluster(struct task_struct *p, int dst_cpu)
 {
 	int cls_id = topology_physical_package_id(dst_cpu);
@@ -248,7 +222,6 @@ static inline bool ux_eas_skip_little_cluster(struct task_struct *p, int dst_cpu
 
 	return true;
 }
-#endif
 
 static inline bool select_target_cpu_fastpath(struct task_struct *task, int target_cpu)
 {
@@ -264,10 +237,8 @@ static inline bool select_target_cpu_fastpath(struct task_struct *task, int targ
 	if (orig_rq->rt.rt_nr_running)
 		return false;
 
-#ifdef CONFIG_ARCH_MEDIATEK
 	if (!ux_eas_skip_little_cluster(task, target_cpu))
 		return false;
-#endif
 
 	if (!is_ux_task_prefer_cpu_for_scene(task, target_cpu))
 		return false;
@@ -467,16 +438,6 @@ inline void oplus_check_preempt_wakeup(struct rq *rq, struct task_struct *p, boo
 		return;
 	}
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-	/*
-	 * ui task can preempt pipeline task,
-	 * other ux task can not preempt pipeline task
-	 */
-	if ((p->pid != curr->tgid) && oplus_is_pipeline_task(curr)) {
-		*nopreempt = true;
-		return;
-	}
-#endif
 
 	/* both of wake_task and curr_task are ux */
 	orq = (struct oplus_rq *) rq->android_oem_data1;
@@ -494,217 +455,10 @@ inline void oplus_check_preempt_wakeup(struct rq *rq, struct task_struct *p, boo
 }
 EXPORT_SYMBOL(oplus_check_preempt_wakeup);
 
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-bool is_spread_task_enabled(void)
-{
-	return (global_sched_assist_enabled & FEATURE_SPREAD) && !sched_assist_scene(SA_CAMERA);
-}
-EXPORT_SYMBOL(is_spread_task_enabled);
-
-void update_rq_nr_imbalance(int cpu)
-{
-	int total_nr = 0;
-	int i = -1;
-	int threshold = NR_IMBALANCE_THRESHOLD;
-
-	/* Note: check without holding rq lock */
-	for_each_cpu(i, cpu_active_mask) {
-		total_nr += cpu_rq(i)->nr_running;
-		if (oplus_idle_cpu(i))
-			cpumask_clear_cpu(i, &nr_mask);
-	}
-
-	if (!oplus_idle_cpu(cpu) && (total_nr >= threshold))
-		cpumask_set_cpu(cpu, &nr_mask);
-	else
-		cpumask_clear_cpu(cpu, &nr_mask);
-}
-
-bool should_force_spread_tasks(void)
-{
-	return !cpumask_empty(&nr_mask);
-}
-EXPORT_SYMBOL(should_force_spread_tasks);
-
-static inline int task_cgroup_id(struct task_struct *task)
-{
-	struct cgroup_subsys_state *css = task_css(task, cpu_cgrp_id);
-
-	return css ? css->id : -1;
-}
-
-int task_lb_sched_type(struct task_struct *tsk)
-{
-	int cgroup_type = task_cgroup_id(tsk);
-
-	if (test_task_ux(tsk))
-		return SA_UX;
-	else if (cgroup_type == SA_CGROUP_TOP_APP)
-		return SA_TOP;
-	else if (cgroup_type == SA_CGROUP_FOREGROUND || cgroup_type == SA_CGROUP_DEFAULT)
-		return SA_FG;
-	else if (cgroup_type == SA_CGROUP_BACKGROUND)
-		return SA_BG;
-
-	return SA_INVALID;
-}
-EXPORT_SYMBOL(task_lb_sched_type);
-
-void dec_task_lb(struct task_struct *tsk, struct rq *rq,
-	int high_load, int task_type)
-{
-	int cpu = cpu_of(rq);
-
-	if (high_load == SA_HIGH_LOAD) {
-		switch (task_type) {
-		case SA_UX:
-			per_cpu(task_lb_count, cpu).ux_high--;
-			break;
-		case SA_TOP:
-			per_cpu(task_lb_count, cpu).top_high--;
-			break;
-		case SA_FG:
-			per_cpu(task_lb_count, cpu).foreground_high--;
-			break;
-		case SA_BG:
-			per_cpu(task_lb_count, cpu).background_high--;
-			break;
-		}
-	} else if (high_load == SA_LOW_LOAD) {
-		switch (task_type) {
-		case SA_UX:
-			per_cpu(task_lb_count, cpu).ux_low--;
-			break;
-		case SA_TOP:
-			per_cpu(task_lb_count, cpu).top_low--;
-			break;
-		case SA_FG:
-			per_cpu(task_lb_count, cpu).foreground_low--;
-			break;
-		case SA_BG:
-			per_cpu(task_lb_count, cpu).background_low--;
-			break;
-		}
-	}
-}
-EXPORT_SYMBOL(dec_task_lb);
-
-void inc_task_lb(struct task_struct *tsk, struct rq *rq,
-	int high_load, int task_type)
-{
-	int cpu = cpu_of(rq);
-
-	if (high_load == SA_HIGH_LOAD) {
-		switch (task_type) {
-		case SA_UX:
-			per_cpu(task_lb_count, cpu).ux_high++;
-			break;
-		case SA_TOP:
-			per_cpu(task_lb_count, cpu).top_high++;
-			break;
-		case SA_FG:
-			per_cpu(task_lb_count, cpu).foreground_high++;
-			break;
-		case SA_BG:
-			per_cpu(task_lb_count, cpu).background_high++;
-			break;
-		}
-	} else if (high_load == SA_LOW_LOAD) {
-		switch (task_type) {
-		case SA_UX:
-			per_cpu(task_lb_count, cpu).ux_low++;
-			break;
-		case SA_TOP:
-			per_cpu(task_lb_count, cpu).top_low++;
-			break;
-		case SA_FG:
-			per_cpu(task_lb_count, cpu).foreground_low++;
-			break;
-		case SA_BG:
-			per_cpu(task_lb_count, cpu).background_low++;
-			break;
-		}
-	}
-}
-EXPORT_SYMBOL(inc_task_lb);
-
-void inc_ld_stats(struct task_struct *tsk, struct rq *rq)
-{
-	struct oplus_task_struct *ots = get_oplus_task_struct(tsk);
-	int curr_high_load;
-	int curr_task_type;
-
-	if (IS_ERR_OR_NULL(ots))
-		return;
-
-	curr_high_load = ots->lb_state & 0x1;
-	curr_task_type = (ots->lb_state >> 1) & 0x7;
-
-	inc_task_lb(tsk, rq, curr_high_load, curr_task_type);
-	ots->ld_flag = 1;
-}
-EXPORT_SYMBOL(inc_ld_stats);
-
-void dec_ld_stats(struct task_struct *tsk, struct rq *rq)
-{
-	struct oplus_task_struct *ots = get_oplus_task_struct(tsk);
-	int curr_high_load;
-	int curr_task_type;
-
-	if (IS_ERR_OR_NULL(ots))
-		return;
-
-	curr_high_load = ots->lb_state & 0x1;
-	curr_task_type = (ots->lb_state >> 1) & 0x7;
-
-	ots->ld_flag = 0;
-	dec_task_lb(tsk, rq, curr_high_load, curr_task_type);
-}
-EXPORT_SYMBOL(dec_ld_stats);
-
-#endif /* CONFIG_OPLUS_FEATURE_SCHED_SPREAD */
 
 /* implement vender hook in driver/android/fair.c */
 void android_rvh_place_entity_handler(void *unused, struct cfs_rq *cfs_rq, struct sched_entity *se, int initial, u64 vruntime)
 {
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_oplus_cap)
-	struct task_struct *se_task = NULL;
-	int cpu = cpu_of(rq_of(cfs_rq));
-	unsigned int cluster_id = topology_physical_package_id(cpu);
-	u64 adjust_time = 0;
-
-	if (!sa_adjust_group_enable || oplus_cap_multiple[cluster_id] <= 100)
-		return;
-
-	if (!oplus_entity_is_task(se) || initial)
-		return;
-
-	se_task = task_of(se);
-	if (test_task_ux(se_task))
-		return;
-
-	switch (get_grp_adinfo(se_task)) {
-	case AD_TOP:
-		adjust_time = (group_adjust.adjust_std_vtime_slice * group_adjust.group_param[AD_TOP].vtime_compensate * oplus_cap_multiple[cluster_id]);
-		break;
-	case AD_FG:
-		adjust_time = (group_adjust.adjust_std_vtime_slice * group_adjust.group_param[AD_FG].vtime_compensate * oplus_cap_multiple[cluster_id]);
-		break;
-	case AD_BG:
-		adjust_time = (group_adjust.adjust_std_vtime_slice * group_adjust.group_param[AD_BG].vtime_compensate * oplus_cap_multiple[cluster_id]);
-		break;
-	case AD_DF:
-		adjust_time = (group_adjust.adjust_std_vtime_slice * group_adjust.group_param[AD_DF].vtime_compensate * oplus_cap_multiple[cluster_id]);
-		break;
-	default:
-		break;
-	}
-	adjust_time = clamp_val(adjust_time, 0, se->vruntime);
-	se->vruntime -= adjust_time;
-	if (unlikely(eas_opt_debug_enable))
-		trace_printk("[eas_opt]: common:%s, pid: %d, cpu: %d, group_id: %d, adjust_time: %u, adjust_after_vtime: %llu\n",
-				se_task->comm, se_task->pid, cpu, get_grp_adinfo(se_task), adjust_time, se->vruntime);
-#endif
 }
 
 void android_rvh_check_preempt_tick_handler(void *unused, struct task_struct *task,
@@ -782,7 +536,6 @@ void android_rvh_check_preempt_wakeup_handler(void *unused, struct rq *rq, struc
 	oplus_check_preempt_wakeup(rq, p, preempt, nopreempt);
 }
 
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 /*add hook for new task util init*/
 void android_rvh_post_init_entity_util_avg_handler(void *unused, struct sched_entity *se)
 {
@@ -793,7 +546,6 @@ void android_rvh_post_init_entity_util_avg_handler(void *unused, struct sched_en
 	if ((!strcmp(task->group_leader->comm, "droid.ugc.aweme")) && (sa->util_avg >= 50))
 		sa->util_avg = 50;
 }
-#endif
 
 void android_rvh_replace_next_task_fair_handler(void *unused,
 		struct rq *rq, struct task_struct **p, struct sched_entity **se, bool *repick, bool simple, struct task_struct *prev)
@@ -832,16 +584,4 @@ bool task_tpd_check(struct task_struct *tsk, int dst_cpu)
 }
 EXPORT_SYMBOL(task_tpd_check);
 
-#ifdef CONFIG_OPLUS_ADD_CORE_CTRL_MASK
-bool oplus_cpu_halted(unsigned int cpu)
-{
-	return ux_cpu_halt_mask && cpumask_test_cpu(cpu, ux_cpu_halt_mask);
-}
-EXPORT_SYMBOL_GPL(oplus_cpu_halted);
-void init_ux_halt_mask(struct cpumask *halt_mask)
-{
-	ux_cpu_halt_mask = halt_mask;
-}
-EXPORT_SYMBOL_GPL(init_ux_halt_mask);
-#endif
 

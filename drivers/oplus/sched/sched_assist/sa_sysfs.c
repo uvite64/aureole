@@ -19,13 +19,7 @@
 #include "sa_audio.h"
 #endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-#include "sa_balance.h"
-#endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-#include "sa_pipeline.h"
-#endif
 
 #define OPLUS_SCHEDULER_PROC_DIR		"oplus_scheduler"
 #define OPLUS_SCHEDASSIST_PROC_DIR		"sched_assist"
@@ -582,21 +576,7 @@ static int im_flag_set_handle(struct task_struct *task, int im_flag)
 	oplus_sched_assist_audio_perf_addIm(task, im_flag);
 #endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-	/*
-	 * Note:
-	 * The following operations are order sensitive.
-	 */
-	if (im_flag < IM_FLAG_CLEAR && im_flag_to_prio(1UL << im_flag) > 0) {
-		set_im_flag_with_bit(im_flag, task);
-		add_rt_boost_task(task);
-	} else {
-		remove_rt_boost_task(task);
-		set_im_flag_with_bit(im_flag, task);
-	}
-#else
 	set_im_flag_with_bit(im_flag, task);
-#endif
 
 	if (test_bit(IM_FLAG_LAUNCHER_NON_UX_RENDER, &ots->im_flag)) {
 		int ux_state = oplus_get_ux_state(task);
@@ -983,10 +963,6 @@ static const struct proc_ops proc_lowend_plat_opt_fops = {
 	.proc_lseek		= default_llseek,
 };
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-extern void oplus_lb_proc_init(struct proc_dir_entry *pde);
-extern void oplus_lb_proc_deinit(struct proc_dir_entry *pde);
-#endif
 
 int oplus_sched_assist_proc_init(void)
 {
@@ -1062,13 +1038,7 @@ int oplus_sched_assist_proc_init(void)
 	oplus_sched_assist_audio_proc_init(d_sched_assist);
 #endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-	oplus_lb_proc_init(d_sched_assist);
-#endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-	oplus_pipeline_init(d_sched_assist);
-#endif
 
 	return 0;
 
@@ -1093,9 +1063,6 @@ err_creat_d_oplus_scheduler:
 
 void oplus_sched_assist_proc_deinit(void)
 {
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-	oplus_lb_proc_deinit(d_sched_assist);
-#endif
 
 	remove_proc_entry("ux_task", d_sched_assist);
 	remove_proc_entry("sched_assist_scene", d_sched_assist);

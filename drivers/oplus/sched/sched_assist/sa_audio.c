@@ -444,10 +444,6 @@ static void set_sched_boost(struct task_struct *p, bool enable)
 	} else {
 		oplus_set_ux_state_lock(p, (ux_state & ~(SCHED_ASSIST_UX_PRIORITY_MASK | SA_TYPE_SWIFT)), true);
 	}
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-	if (!is_task_util_over(p, sa_audio_threshold_util))
-		sched_set_wake_up_idle(p, enable);
-#endif
 
 	if (unlikely(sa_audio_debug_enable)) {
 		if (enable)
@@ -462,15 +458,6 @@ static void set_sched_boost(struct task_struct *p, bool enable)
 
 void oplus_sched_assist_audio_set_wake_up_idle(struct task_struct *p)
 {
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-	if (!is_audio_perf_enable() || !is_audio_task(p))
-		return;
-
-	if (!is_task_util_over(p, sa_audio_threshold_util))
-		sched_set_wake_up_idle(p, true);
-	else
-		sched_set_wake_up_idle(p, false);
-#endif
 	return;
 }
 EXPORT_SYMBOL(oplus_sched_assist_audio_set_wake_up_idle);

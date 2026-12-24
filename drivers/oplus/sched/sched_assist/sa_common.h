@@ -12,9 +12,6 @@
 #include <linux/types.h>
 #include <linux/atomic.h>
 #include <linux/hashtable.h>
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-#include <linux/sched/walt.h>
-#endif
 
 #define SA_DEBUG_ON 0
 
@@ -81,9 +78,6 @@
 
 #define UX_PRIORITY_TOP_APP		0x0A000000
 #define UX_PRIORITY_AUDIO		0x0A000000
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-#define UX_PRIORITY_PIPELINE	0x09000000
-#endif
 
 /* define for sched assist scene type, keep same as the define in java file */
 #define SA_SCENE_OPT_CLEAR			(0)
@@ -175,59 +169,9 @@ struct ux_sched_cputopo {
 	int cls_nr;
 	struct ux_sched_cluster sched_cls[OPLUS_NR_CPUS];
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-	cpumask_t oplus_cpu_array[2*OPLUS_MAX_CLS][OPLUS_MAX_CLS];
-#endif
 };
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
-/* hot-thread */
-struct task_record {
-#define RECOED_WINSIZE			(1 << 8)
-#define RECOED_WINIDX_MASK		(RECOED_WINSIZE - 1)
-	u8 winidx;
-	u8 count;
-};
 
-#define MAX_TASK_COMM_LEN 256
-struct uid_struct {
-	uid_t uid;
-	u64 uid_total_cycle;
-	u64 uid_total_inst;
-	spinlock_t lock;
-	char leader_comm[TASK_COMM_LEN];
-	char cmdline[MAX_TASK_COMM_LEN];
-};
-
-struct  amu_uid_entry {
-	uid_t uid;
-	struct uid_struct *uid_struct;
-	struct hlist_node node;
-};
-
-#endif
-
-#if IS_ENABLED(CONFIG_OPLUS_LOCKING_STRATEGY)
-struct locking_info {
-	u64 waittime_stamp;
-	/*
-	 * mutex or rwsem optimistic spin start time. Because a task
-	 * can't spin both on mutex and rwsem at one time, use one common
-	 * threshold time is OK.
-	 */
-	u64 opt_spin_start_time;
-	struct task_struct *holder;
-	bool ux_contrib;
-	/*
-	 * Whether task is ux when it's going to be added to mutex or
-	 * rwsem waiter list. It helps us check whether there is ux
-	 * task on mutex or rwsem waiter list. Also, a task can't be
-	 * added to both mutex and rwsem at one time, so use one common
-	 * field is OK.
-	 */
-	bool is_block_ux;
-};
-#endif
 
 /* Please add your own members of task_struct here :) */
 struct oplus_task_struct {
@@ -247,9 +191,6 @@ struct oplus_task_struct {
 	s8 ux_priority;
 	s8 ux_nice;
 	unsigned long im_flag;
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_ABNORMAL_FLAG)
-	int abnormal_flag;
-#endif
 	/* CONFIG_OPLUS_FEATURE_SCHED_SPREAD */
 	int lb_state;
 	int ld_flag:1;
@@ -259,13 +200,7 @@ struct oplus_task_struct {
 	u64 wake_tid;
 	u64 running_start_time;
 	u64 exec_calc_runtime;
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 	cpumask_t cpus_requested;
-#endif
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
-	struct task_record record[MAX_CLUSTER];	/* 2*u64 */
-	u64 block_start_time;
-#endif
 	/* CONFIG_OPLUS_FEATURE_FRAME_BOOST */
 	struct list_head fbg_list;
 	bool fbg_running; /* task belongs to a group, and in running */
@@ -280,35 +215,10 @@ struct oplus_task_struct {
 	int lk_tick_hit;
 #endif
 
-#if IS_ENABLED(CONFIG_OPLUS_LOCKING_STRATEGY)
-	struct locking_info lkinfo;
-#endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_FDLEAK_CHECK)
-	u8 fdleak_flag;
-#endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-	/* for loadbalance */
-	struct plist_node rtb;		/* rt boost task */
 
-	/*
-	 * The following variables are used to calculate the time
-	 * a task spends in the running/runnable state.
-	 */
-	u64 snap_run_delay;
-	unsigned long snap_pcount;
-#endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-	atomic_t pipeline_cpu;
-#endif
-
-#if IS_ENABLED(CONFIG_ARM64_AMU_EXTN) && IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
-	struct uid_struct *uid_struct;
-	u64 amu_instruct;
-	u64 amu_cycle;
-#endif
 	/* for binder ux */
 	int binder_async_ux_enable;
 	bool binder_async_ux_sts;
@@ -316,13 +226,6 @@ struct oplus_task_struct {
 	struct binder_node *binder_thread_node;
 } ____cacheline_aligned;
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-#define INVALID_PID                                             (-1)
-struct oplus_lb {
-	/* used for active_balance to record the running task. */
-	pid_t pid;
-};
-#endif
 
 struct oplus_rq {
 	/* CONFIG_OPLUS_FEATURE_SCHED_ASSIST */
@@ -341,10 +244,6 @@ struct oplus_rq {
 	int rq_locking_task;
 #endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-	/* for loadbalance */
-	struct oplus_lb lb;
-#endif
 };
 
 extern int global_debug_enabled;
@@ -519,14 +418,6 @@ static inline void oplus_set_enqueue_time(struct task_struct *t, u64 enqueue_tim
 
 	ots->enqueue_time = enqueue_time;
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-	/*
-	 * Record the number of task context switches
-	 * and scheduling delays when enqueueing a task.
-	 */
-	ots->snap_pcount = t->sched_info.pcount;
-	ots->snap_run_delay = t->sched_info.run_delay;
-#endif
 }
 
 void set_im_flag_with_bit(int im_flag, struct task_struct *task);
@@ -559,47 +450,21 @@ static inline void init_task_ux_info(struct task_struct *t)
 	ots->ux_nice = -1;
 	ots->vruntime = 0;
 	ots->preset_vruntime = 0;
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_ABNORMAL_FLAG)
-	ots->abnormal_flag = 0;
-#endif
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-	ots->lb_state = 0;
-	ots->ld_flag = 0;
-#endif
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 	cpumask_clear(&ots->cpus_requested);
-#endif
 	ots->exec_calc_runtime = 0;
 	ots->is_update_runtime = 0;
 	ots->target_process = -1;
 	ots->wake_tid = 0;
 	ots->running_start_time = 0;
 	ots->last_wake_ts = 0;
-#if IS_ENABLED(CONFIG_OPLUS_LOCKING_STRATEGY)
-	memset(&ots->lkinfo, 0, sizeof(struct locking_info));
-#endif
-	ots->block_start_time = 0;
 #ifdef CONFIG_LOCKING_PROTECT
 	INIT_LIST_HEAD(&ots->locking_entry);
 	ots->locking_start_time = 0;
 	ots->locking_depth = 0;
 #endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-	/* for loadbalance */
-	ots->snap_pcount = 0;
-	ots->snap_run_delay = 0;
-	plist_node_init(&ots->rtb, MAX_IM_FLAG_PRIO);
-#endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-	atomic_set(&ots->pipeline_cpu, -1);
-#endif
 
-#if IS_ENABLED(CONFIG_ARM64_AMU_EXTN) && IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
-	ots->amu_cycle = 0;
-	ots->amu_instruct = 0;
-#endif
 };
 
 static inline bool test_sched_assist_ux_type(struct task_struct *task, unsigned int sa_ux_type)
@@ -637,23 +502,9 @@ static inline bool sched_assist_scene(unsigned int scene)
 
 static inline unsigned long oplus_task_util(struct task_struct *p)
 {
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-	struct walt_task_struct *wts = (struct walt_task_struct *) p->android_vendor_data1;
-
-	return wts->demand_scaled;
-#else
 	return READ_ONCE(p->se.avg.util_avg);
-#endif
 }
 
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-static inline u32 task_wts_sum(struct task_struct *tsk)
-{
-	struct walt_task_struct *wts = (struct walt_task_struct *) tsk->android_vendor_data1;
-
-	return wts->sum;
-}
-#endif
 
 bool is_min_cluster(int cpu);
 bool is_max_cluster(int cpu);
@@ -663,10 +514,6 @@ bool is_top(struct task_struct *p);
 bool task_is_runnable(struct task_struct *task);
 int get_ux_state(struct task_struct *task);
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-int ux_mask_to_prio(int ux_mask);
-int ux_prio_to_mask(int prio);
-#endif
 
 noinline int tracing_mark_write(const char *buf);
 void hwbinder_systrace_c(unsigned int cpu, int flag);
@@ -729,8 +576,6 @@ void android_vh_cgroup_set_task_handler(void *unused, int ret, struct task_struc
 /* register vendor hook in kernel/signal.c  */
 void android_vh_do_send_sig_handler(void *unused, int sig, struct task_struct *cur, struct task_struct *p);
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_BAN_APP_SET_AFFINITY)
 void android_vh_sched_setaffinity_early_handler(void *unused, struct task_struct *task, const struct cpumask *new_mask, int *skip);
-#endif
 void register_profile_event(void);
 #endif /* _OPLUS_SA_COMMON_H_ */

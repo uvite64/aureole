@@ -22,17 +22,8 @@
 #include <linux/thread_info.h>
 #include <linux/profile.h>
 
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-#include <linux/cpuhotplug.h>
-#endif /* CONFIG_OPLUS_FEATURE_SCHED_SPREAD */
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
-#include "sa_jankinfo.h"
-#endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-#include "sa_balance.h"
-#endif
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
 #include <../kernel/oplus_cpu/sched/frame_boost/frame_group.h>
@@ -49,9 +40,6 @@
 #include "sa_audio.h"
 #endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-#include "sa_pipeline.h"
-#endif
 #include "sa_exec.h"
 
 #define CREATE_TRACE_POINTS
@@ -76,10 +64,6 @@ static DEFINE_PER_CPU(u64, prev_min_vruntime);
 static DEFINE_PER_CPU(u64, prev_preset_vruntime);
 static DEFINE_PER_CPU(int, prev_hwbinder_flag);
 
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-#define WINDOW_SIZE (16000000)
-#define scale_demand(d) ((d)/(WINDOW_SIZE >> SCHED_CAPACITY_SHIFT))
-#endif
 
 
 #define TOPAPP 4
@@ -103,21 +87,6 @@ bool is_top(struct task_struct *p)
 	return css->id == TOPAPP;
 }
 
-#ifdef CONFIG_OPLUS_FEATURE_INPUT_BOOST
-bool is_webview(struct task_struct *p)
-{
-	unsigned long im_flag = IM_FLAG_NONE;
-
-	if (!is_top(p))
-		return false;
-
-	im_flag = oplus_get_im_flag(p);
-	if (test_bit(IM_FLAG_WEBVIEW, &im_flag))
-		return true;
-
-	return false;
-}
-#endif
 
 bool is_heavy_load_top_task(struct task_struct *p)
 {
@@ -144,96 +113,6 @@ static inline void sched_init_ux_cputopo(void)
 	}
 }
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-void dump_oplus_cpu_array(void)
-{
-	struct ux_sched_cputopo *ux_cputopo = &ux_sched_cputopo;
-	int cls_nr = ux_cputopo->cls_nr;
-	int i, j;
-	char buf[256];
-	int count = 0;
-
-	for (i = 0; i < 2*cls_nr; i++) {
-		count += snprintf(buf + count, PAGE_SIZE - count, "OPLUS_CPU_ARRAY: order_idx=%d, [", i);
-		for (j = 0; j < cls_nr; j++) {
-			count += snprintf(buf + count, PAGE_SIZE - count, "%d%s",
-				topology_physical_package_id(cpumask_first(&ux_cputopo->oplus_cpu_array[i][j])),
-				j == cls_nr-1 ? "":" -> ");
-		}
-		count += snprintf(buf + count, PAGE_SIZE - count, "]\n");
-		pr_info("%s", buf);
-		memset(buf, 0, sizeof(buf));
-		count = 0;
-	}
-}
-EXPORT_SYMBOL_GPL(dump_oplus_cpu_array);
-
-static void build_oplus_cpu_array(void)
-{
-	struct ux_sched_cputopo *ux_cputopo = &ux_sched_cputopo;
-	int cls_nr = ux_cputopo->cls_nr;
-	int i;
-
-	/* Construct cpu_array row by row */
-	for (i = 0; i < cls_nr; i++) {
-		int j, k = 1;
-
-		/* Fill out first column with appropriate cpu arrays */
-		cpumask_copy(&ux_cputopo->oplus_cpu_array[i][0],
-				&ux_cputopo->sched_cls[i].cpus);
-
-		/*
-		 * k starts from column 1 because 0 is filled
-		 * Fill clusters for the rest of the row,
-		 * above i in ascending order
-		 */
-		for (j = i + 1; j < cls_nr; j++) {
-			cpumask_copy(&ux_cputopo->oplus_cpu_array[i][k],
-					&ux_cputopo->sched_cls[j].cpus);
-			k++;
-		}
-
-		/*
-		 * k starts from where we left off above.
-		 * Fill clusters below i in descending order.
-		 */
-		for (j = i - 1; j >= 0; j--) {
-			cpumask_copy(&ux_cputopo->oplus_cpu_array[i][k],
-					&ux_cputopo->sched_cls[j].cpus);
-			k++;
-		}
-	}
-
-	for (i = cls_nr; i < 2*cls_nr; i++) {
-		int j, k = 1;
-
-		/* Fill out first column with appropriate cpu arrays */
-		cpumask_copy(&ux_cputopo->oplus_cpu_array[i][0],
-				&ux_cputopo->sched_cls[i-cls_nr].cpus);
-
-		/*
-		 * k starts from column 1 because 0 is filled
-		 * Fill clusters for the rest of the row,
-		 * above i in ascending order
-		 */
-		for (j = i - cls_nr - 1; j >= 0; j--) {
-			cpumask_copy(&ux_cputopo->oplus_cpu_array[i][k],
-					&ux_cputopo->sched_cls[j].cpus);
-			k++;
-		}
-
-		/*
-		 * k starts from where we left off above.
-		 * Fill clusters below i in descending order.
-		 */
-		for (j = i + 1; j < 2*cls_nr; j++) {
-			cpumask_copy(&ux_cputopo->oplus_cpu_array[i][k],
-					&ux_cputopo->sched_cls[j-cls_nr].cpus);
-			k++;
-		}
-	}
-}
-#endif
 
 void update_ux_sched_cputopo(void)
 {
@@ -288,9 +167,6 @@ void update_ux_sched_cputopo(void)
 
 		prev_cap = cpu_cap;
 	}
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-	build_oplus_cpu_array();
-#endif
 }
 
 bool task_is_runnable(struct task_struct *task)
@@ -343,9 +219,6 @@ bool is_mid_cluster(int cpu)
 }
 EXPORT_SYMBOL(update_ux_sched_cputopo);
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-extern bool oplus_pipeline_task_skip_ux_change(struct oplus_task_struct *ots, int *ux_state);
-#endif
 
 /* UX synchronization rules
  * 1. when task set ux first time, or alter ux state,
@@ -396,10 +269,6 @@ void oplus_set_ux_state_lock(struct task_struct *t, int ux_state, bool need_lock
 		goto out;
 	}
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
-	if (oplus_pipeline_task_skip_ux_change(ots, &ux_state))
-		goto out;
-#endif
 
 	orq = (struct oplus_rq *) rq->android_oem_data1;
 	spin_lock_irqsave(orq->ux_list_lock, irqflag);
@@ -583,25 +452,9 @@ void sched_assist_init_oplus_rq(void)
 		orq->rq_locking_task = 0;
 #endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-		orq->lb.pid = INVALID_PID;
-#endif
 
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-		per_cpu(task_lb_count, cpu_of(rq)).ux_low = 0;
-		per_cpu(task_lb_count, cpu_of(rq)).ux_high = 0;
-		per_cpu(task_lb_count, cpu_of(rq)).top_low = 0;
-		per_cpu(task_lb_count, cpu_of(rq)).top_high = 0;
-		per_cpu(task_lb_count, cpu_of(rq)).foreground_low = 0;
-		per_cpu(task_lb_count, cpu_of(rq)).foreground_high = 0;
-		per_cpu(task_lb_count, cpu_of(rq)).background_low = 0;
-		per_cpu(task_lb_count, cpu_of(rq)).background_high = 0;
-#endif /* CONFIG_OPLUS_FEATURE_SCHED_SPREAD */
 	}
 
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-	cpumask_clear(&nr_mask);
-#endif /* CONFIG_OPLUS_FEATURE_SCHED_SPREAD */
 }
 
 bool is_task_util_over(struct task_struct *tsk, int threshold)
@@ -609,12 +462,7 @@ bool is_task_util_over(struct task_struct *tsk, int threshold)
 	bool sum_over = false;
 	bool demand_over = false;
 
-#if IS_ENABLED(CONFIG_SCHED_WALT)
-	sum_over = scale_demand(task_wts_sum(tsk)) >= threshold;
-	demand_over = oplus_task_util(tsk) >= threshold;
-#else
 	sum_over = tsk->se.avg.util_avg >= threshold;
-#endif
 
 	return sum_over || demand_over;
 }
@@ -1094,7 +942,6 @@ void unset_inherit_ux(struct task_struct *task, int type)
 }
 EXPORT_SYMBOL_GPL(unset_inherit_ux);
 
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 bool im_mali(const char *comm)
 {
 	if (comm == NULL) {
@@ -1109,11 +956,6 @@ bool im_mali(const char *comm)
 	}
 	return false;
 }
-#else
-inline bool im_mali(const char *comm) {
-	return false;
-}
-#endif
 
 
 bool cgroup_check_set_sched_assist_boost(char *comm)
@@ -1173,7 +1015,6 @@ void sched_assist_target_comm(struct task_struct *task, const char *buf)
 	}
 #endif
 
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 	/*set mali-event-handle ux when task fork*/
 	/*cgroup_set_sched_assist_boost_task(task, comm);*/
 
@@ -1181,7 +1022,6 @@ void sched_assist_target_comm(struct task_struct *task, const char *buf)
 	if (im_mali(comm)) {
 		oplus_set_ux_state_lock(task, SA_TYPE_LIGHT, true);
 	}
-#endif
 	if (!strncmp(buf, "HwBinder", 8))
 		oplus_set_im_flag(task, IM_FLAG_HWBINDER);
 }
@@ -1460,20 +1300,6 @@ ssize_t oplus_show_cpus(const struct cpumask *mask, char *buf)
 	return i;
 }
 
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-void sa_spread_systrace_c(void)
-{
-	static int prev_ux_spread;
-	int ux_spread = should_force_spread_tasks();
-
-	if (prev_ux_spread != ux_spread) {
-		char buf[32];
-		snprintf(buf, sizeof(buf), "C|9999|Ux_Spread|%d\n", ux_spread);
-		tracing_mark_write(buf);
-		prev_ux_spread = ux_spread;
-	}
-}
-#endif
 
 /* register vender hook in kernel/sched/topology.c */
 void android_vh_build_sched_domains_handler(void *unused, bool has_asym)
@@ -1512,9 +1338,6 @@ void android_rvh_sched_fork_handler(void *unused, struct task_struct *p)
 
 void android_rvh_enqueue_task_handler(void *unused, struct rq *rq, struct task_struct *p, int flags)
 {
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
-	jankinfo_android_rvh_enqueue_task_handler(unused, rq, p, flags);
-#endif
 	queue_ux_thread(rq, p, 1);
 }
 EXPORT_SYMBOL(android_rvh_enqueue_task_handler);
@@ -1522,23 +1345,11 @@ EXPORT_SYMBOL(android_rvh_enqueue_task_handler);
 void android_rvh_dequeue_task_handler(void *unused, struct rq *rq, struct task_struct *p, int flags)
 {
 	queue_ux_thread(rq, p, 0);
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
-	if (!rt_task(p))
-		return;
-	if ((flags & DEQUEUE_SLEEP)) {
-		struct oplus_task_struct *ots = get_oplus_task_struct(p);
-		if (ots && p->state & TASK_UNINTERRUPTIBLE)
-			ots->block_start_time = sched_clock();
-	}
-#endif
 }
 EXPORT_SYMBOL(android_rvh_dequeue_task_handler);
 
 void android_rvh_schedule_handler(void *unused, struct task_struct *prev, struct task_struct *next, struct rq *rq)
 {
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_JANKINFO)
-	jankinfo_android_rvh_schedule_handler(unused, prev, next, rq);
-#endif
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
 	fbg_android_rvh_schedule_handler(prev, next, rq);
@@ -1557,16 +1368,10 @@ void android_rvh_schedule_handler(void *unused, struct task_struct *prev, struct
 
 void android_vh_scheduler_tick_handler(void *unused, struct rq *rq)
 {
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-	update_rq_nr_imbalance(smp_processor_id());
-#endif /* CONFIG_OPLUS_FEATURE_SCHED_SPREAD */
 
 	if (unlikely(global_debug_enabled & DEBUG_SYSTRACE)) {
 		if (cpu_of(rq) == 0) {
 			sa_scene_systrace_c();
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-			sa_spread_systrace_c();
-#endif /* CONFIG_OPLUS_FEATURE_SCHED_SPREAD */
 		}
 #if (SA_DEBUG_ON >= 1)
 		if (cpu_of(rq) == 1) {
@@ -1656,7 +1461,6 @@ void register_profile_event(void)
 
 void android_vh_cgroup_set_task_handler(void *unused, int ret, struct task_struct *task)
 {
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 	/*struct task_struct *p;
 
 	if (!ret) {
@@ -1669,10 +1473,8 @@ void android_vh_cgroup_set_task_handler(void *unused, int ret, struct task_struc
 		}
 		rcu_read_unlock();
 	}*/
-#endif
 }
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_BAN_APP_SET_AFFINITY)
 void android_vh_sched_setaffinity_early_handler(void *unused, struct task_struct *task, const struct cpumask *new_mask, int *skip)
 {
 	unsigned long im_flag = IM_FLAG_NONE;
@@ -1696,5 +1498,4 @@ void android_vh_sched_setaffinity_early_handler(void *unused, struct task_struct
 	if (test_bit(IM_FLAG_FORBID_SET_CPU_AFFINITY, &im_flag))
 		*skip = 1;
 }
-#endif
 

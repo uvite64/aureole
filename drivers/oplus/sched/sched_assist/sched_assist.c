@@ -19,9 +19,6 @@
 #include "sa_oemdata.h"
 #include "sa_priority.h"
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-#include "sa_balance.h"
-#endif
 
 #ifdef CONFIG_LOCKING_PROTECT
 #include "sched_assist_locking.h"
@@ -58,7 +55,6 @@ static void android_rvh_wake_up_new_task_handler(void *unused, struct task_struc
 	set_ux_to_task(new);
 }
 
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 /* Ported from walt.c BEGIN */
 static void android_rvh_update_cpus_allowed_handler(void *unused, struct task_struct *p,
 						cpumask_var_t cpus_requested,
@@ -124,7 +120,6 @@ static void android_rvh_sched_setaffinity_handler(void *unused, struct task_stru
 	return 0;
 }*/
 /* Ported from walt.c END */
-#endif
 
 static int register_scheduler_vendor_hooks(void)
 {
@@ -134,36 +129,26 @@ static int register_scheduler_vendor_hooks(void)
 	REGISTER_TRACE_RVH(android_rvh_place_entity, android_rvh_place_entity_handler);
 	REGISTER_TRACE_RVH(android_rvh_check_preempt_tick, android_rvh_check_preempt_tick_handler);
 	REGISTER_TRACE_RVH(android_rvh_can_migrate_task, android_rvh_can_migrate_task_handler);
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 	REGISTER_TRACE_RVH(android_rvh_post_init_entity_util_avg, android_rvh_post_init_entity_util_avg_handler);
-#endif
 	/* REGISTER_TRACE_RVH(android_rvh_select_task_rq_fair, android_rvh_select_task_rq_fair_handler); */
 	/* REGISTER_TRACE_RVH(android_rvh_find_energy_efficient_cpu, android_rvh_find_energy_efficient_cpu_handler); */
 	REGISTER_TRACE_RVH(android_rvh_enqueue_entity, android_rvh_enqueue_entity_handler);
 	REGISTER_TRACE_RVH(android_rvh_dequeue_entity, android_rvh_dequeue_entity_handler);
 
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 	REGISTER_TRACE_RVH(android_rvh_check_preempt_wakeup, android_rvh_check_preempt_wakeup_handler);
 	REGISTER_TRACE_RVH(android_rvh_replace_next_task_fair, android_rvh_replace_next_task_fair_handler);
-#endif
 
 	/* register vender hook in kernel/sched/topology.c */
 	REGISTER_TRACE_VH(android_vh_build_sched_domains, android_vh_build_sched_domains_handler);
 
 	/* register vender hook in  kernel/sched/rt.c */
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 	/* REGISTER_TRACE_RVH(android_rvh_select_task_rq_rt, android_rvh_select_task_rq_rt_handler); */
 	REGISTER_TRACE_RVH(android_rvh_find_lowest_rq, android_rvh_find_lowest_rq_handler);
-#endif
 
 	/* register vender hook in kernel/sched/core.c */
 	REGISTER_TRACE_RVH(android_rvh_sched_fork, android_rvh_sched_fork_handler);
 	REGISTER_TRACE_RVH(android_rvh_schedule, android_rvh_schedule_handler);
 	REGISTER_TRACE_RVH(android_vh_scheduler_tick, android_vh_scheduler_tick_handler);
-#ifdef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
-	REGISTER_TRACE_RVH(android_rvh_enqueue_task, android_rvh_enqueue_task_handler);
-	REGISTER_TRACE_RVH(android_rvh_dequeue_task, android_rvh_dequeue_task_handler);
-#endif
 
 	/* register vender hook in fs/exec.c */
 	REGISTER_TRACE_VH(task_rename, task_rename_handler);
@@ -174,24 +159,17 @@ static int register_scheduler_vendor_hooks(void)
 	REGISTER_TRACE_VH(android_vh_do_send_sig_info, android_vh_do_send_sig_handler);
 
 	REGISTER_TRACE_VH(sched_stat_runtime, android_vh_sched_stat_runtime_handler);
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 	REGISTER_TRACE_RVH(android_rvh_update_cpus_allowed, android_rvh_update_cpus_allowed_handler);
 	REGISTER_TRACE_RVH(android_rvh_sched_setaffinity, android_rvh_sched_setaffinity_handler);
-#endif
 #ifdef CONFIG_LOCKING_PROTECT
 	sched_assist_locking_init();
 #endif
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_BAN_APP_SET_AFFINITY)
 	/* register vendor hook in kernel/core.c */
 	REGISTER_TRACE_VH(android_vh_sched_setaffinity_early, android_vh_sched_setaffinity_early_handler);
-#endif
 
 	REGISTER_TRACE_VH(android_rvh_wake_up_new_task, android_rvh_wake_up_new_task_handler);
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
-	oplus_loadbalance_init();
-#endif
 
 	return 0;
 }
@@ -212,9 +190,6 @@ static int __init oplus_sched_assist_init(void)
 		return ret;
 
 	global_sched_assist_enabled |= FEATURE_COMMON;
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-	global_sched_assist_enabled |= FEATURE_SPREAD;
-#endif /* CONFIG_OPLUS_FEATURE_SCHED_SPREAD */
 
 	sched_assist_init_oplus_rq();
 	update_ux_sched_cputopo();
@@ -227,10 +202,8 @@ static int __init oplus_sched_assist_init(void)
 	if (ret != 0)
 		return ret;
 
-#ifndef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
 	/* no need to listen stop_machine, keeping "cpus_requested" field empty is fine*/
 	/*stop_machine(cpu_stop_handler, NULL, NULL);*/
-#endif
 	register_profile_event();
 	ux_debug("sched assist init succeed!\n");
 	return 0;
