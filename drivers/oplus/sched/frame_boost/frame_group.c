@@ -14,7 +14,6 @@
 #include <trace/hooks/binder.h>
 #include <trace/hooks/sched.h>
 #include <trace/events/sched.h>
-#include <trace/events/task.h>
 #include <trace/events/power.h>
 
 #include "../sched_assist/sa_common.h"
@@ -76,8 +75,8 @@ struct frame_group {
 	 * For Top Application:
 	 *     ui is "UI Thread", render is "RenderThread"
 	 */
-	int ui_pid, render_pid, hwtid1, hwtid2;
-	struct task_struct *ui, *render, *hwtask1, *hwtask2;
+	int ui_pid, render_pid;
+	struct task_struct *ui, *render;
 
 	/* Binder frame task information */
 	int binder_thread_num;
@@ -649,51 +648,6 @@ void set_render_thread(int grp_id, int pid, int tid)
 }
 EXPORT_SYMBOL_GPL(set_render_thread);
 
-void set_hwui_thread(int grp_id, int pid, int hwtid1, int hwtid2)
-{
-	unsigned long flags;
-	raw_spinlock_t *lock = NULL;
-	struct task_struct *task_to_remove1 = NULL;
-	struct task_struct *task_to_remove2 = NULL;
-	struct task_struct *hwtask1, *hwtask2;
-	struct frame_group *grp;
-
-	id_get_group(grp_id, &grp, &lock);
-
-	raw_spin_lock_irqsave(lock, flags);
-	if (hwtid1 <= 0 || hwtid2 <= 0 || hwtid1 == grp->hwtid1 || hwtid2 == grp->hwtid2 || pid != grp->ui_pid) {
-		raw_spin_unlock_irqrestore(lock, flags);
-		return;
-	}
-
-	rcu_read_lock();
-	hwtask1 = find_task_by_vpid(hwtid1);
-	hwtask2 = find_task_by_vpid(hwtid2);
-
-	if (grp->hwtask1)
-		task_to_remove1 = remove_task_from_frame_group(grp->hwtask1);
-	if (grp->hwtask2)
-		task_to_remove2 = remove_task_from_frame_group(grp->hwtask2);
-
-	if (hwtask1 && add_task_to_frame_group(grp, hwtask1)) {
-		grp->hwtask1 = hwtask1;
-		grp->hwtid1 = hwtid1;
-	}
-	if (hwtask2 && add_task_to_frame_group(grp, hwtask2)) {
-		grp->hwtask2 = hwtask2;
-		grp->hwtid2 = hwtid2;
-	}
-	rcu_read_unlock();
-	raw_spin_unlock_irqrestore(lock, flags);
-	if (task_to_remove1) {
-		put_task_struct(task_to_remove1);
-	}
-	if (task_to_remove2) {
-		put_task_struct(task_to_remove2);
-	}
-}
-EXPORT_SYMBOL_GPL(set_hwui_thread);
-
 int get_frame_group_ui(int grp_id)
 {
 	if (grp_id == INPUTMETHOD_FRAME_GROUP_ID)
@@ -972,17 +926,6 @@ unlock:
 		raw_spin_unlock_irqrestore(&sf_fbg_lock, flags);
 	else
 		raw_spin_unlock_irqrestore(&def_fbg_lock, flags);
-}
-
-/*
- * task_rename_hook - check if the binder thread should be add to
- *                            frame group
- * @task: binder thread that to be wokeup.
- * @sync: whether to do a synchronous wake-up.
- *       the other paramenter is unused
- */
-void task_rename_hook(void *unused, struct task_struct *p, const char *buf)
-{
 }
 
 /*
@@ -2758,9 +2701,6 @@ void register_frame_group_vendor_hooks(void)
 	register_trace_android_vh_binder_restore_priority(fbg_binder_restore_priority_hook, NULL);
 	register_trace_android_vh_binder_wait_for_work(fbg_binder_wait_for_work_hook, NULL);
 	register_trace_android_vh_sync_txn_recvd(fbg_sync_txn_recvd_hook, NULL);
-
-	/* Register vendor hook in fs/exec.c */
-	register_trace_task_rename(task_rename_hook, NULL);
 
 	/* Register vender hook in kernel/sched/fair.c */
 	register_trace_sched_stat_runtime(fbg_update_cfs_util_hook, NULL);

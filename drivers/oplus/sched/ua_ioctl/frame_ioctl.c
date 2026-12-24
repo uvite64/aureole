@@ -506,9 +506,6 @@ static long ofb_sys_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 			grp_id = INPUTMETHOD_FRAME_GROUP_ID;
 			set_ui_thread(grp_id, data.pid, data.tid);
 			set_render_thread(grp_id, data.pid, data.tid);
-			/* bypass hwui setting for stability issue
-			set_hwui_thread(grp_id, data.pid, data.hwtid1, data.hwtid2);
-			*/
 			fbg_set_group_policy_util(grp_id, fbg_get_stune_boost(BOOST_UTIL_MIN_TIMEOUT));
 		}
 

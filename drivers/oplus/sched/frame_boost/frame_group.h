@@ -61,7 +61,6 @@ int rollover_frame_group_window(int group_id);
 void set_frame_group_window_size(unsigned int window);
 void set_ui_thread(int grp_id, int pid, int tid);
 void set_render_thread(int grp_id, int pid, int tid);
-void set_hwui_thread(int grp_id, int pid, int hwtid1, int hwtid2);
 void set_sf_thread(int pid, int tid);
 void set_renderengine_thread(int pid, int tid);
 bool add_rm_related_frame_task(int grp_id, int pid, int tid, int add, int r_depth, int r_width);
