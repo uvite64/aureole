@@ -5269,10 +5269,12 @@ static int hybridswap_fault_out_get_extent(struct zram *zram,
 		atomic_long_dec(hybridswapd_ops->fault_out_pause);
 #endif
 	if (sched->io_entry->ext_id < 0) {
-		hybridswap_stat_alloc_fail(SCENE_FAULT_OUT,
-					   sched->io_entry->ext_id);
+		int ret = sched->io_entry->ext_id;
 
-		return sched->io_entry->ext_id;
+		hybridswap_stat_alloc_fail(SCENE_FAULT_OUT, ret);
+		hybridswap_free(sched->io_entry);
+
+		return ret;
 	}
 	hybridswap_fault2_stat(zram, index);
 	hybridswap_fill_entry(sched->io_entry, &sched->io_buf,
