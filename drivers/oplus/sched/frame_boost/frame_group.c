@@ -2478,32 +2478,29 @@ EXPORT_SYMBOL_GPL(fbg_add_update_freq_hook);
 
 void fbg_game_set_ed_info(int ed_duration, int ed_user_pid)
 {
-	struct task_struct *ed_user_task;
+	struct task_struct *ed_user_task, *old_task;
+	unsigned long flags;
 
-	game_ed_duration = ed_duration;
+	rcu_read_lock();
+	ed_user_task = find_task_by_vpid(ed_user_pid);
+	if (ed_user_task)
+		get_task_struct(ed_user_task);
+	rcu_read_unlock();
 
-	if (game_ed_user_pid != ed_user_pid) {
-		raw_spin_lock(&game_ed_lock);
-		if (game_ed_user_task) {
-			put_task_struct(game_ed_user_task);
-			game_ed_user_task = NULL;
-		}
-
-		rcu_read_lock();
-		ed_user_task = find_task_by_vpid(ed_user_pid);
-		if (ed_user_task) {
-			get_task_struct(ed_user_task);
-			game_ed_user_task = ed_user_task;
-			game_ed_user_pid = ed_user_pid;
-		}
-		rcu_read_unlock();
-
-		if (!game_ed_user_task) {
-			game_ed_duration = 9500000; /* 9.5ms */
-			game_ed_user_pid = -1;
-		}
-		raw_spin_unlock(&game_ed_lock);
+	raw_spin_lock_irqsave(&game_ed_lock, flags);
+	old_task = game_ed_user_task;
+	game_ed_user_task = ed_user_task;
+	if (ed_user_task) {
+		game_ed_duration = ed_duration;
+		game_ed_user_pid = ed_user_pid;
+	} else {
+		game_ed_duration = 9500000; /* 9.5ms */
+		game_ed_user_pid = -1;
 	}
+	raw_spin_unlock_irqrestore(&game_ed_lock, flags);
+
+	if (old_task)
+		put_task_struct(old_task);
 }
 EXPORT_SYMBOL_GPL(fbg_game_set_ed_info);
 
