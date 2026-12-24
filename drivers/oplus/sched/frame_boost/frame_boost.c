@@ -45,7 +45,6 @@ static int __init oplus_frame_boost_init(void)
 	int ret = 0;
 
 	fbg_list_entry_lock_init();
-	fbg_sysctl_init();
 
 	ret = frame_info_init();
 	if (ret != 0)
@@ -55,13 +54,16 @@ static int __init oplus_frame_boost_init(void)
 	if (ret != 0)
 		goto out;
 
+	stune_boost[BOOST_SF_FREQ_GPU] = 60;
+	stune_boost[BOOST_SF_MIGR_GPU] = 60;
+
+	/* There is no way back after this. */
+	fbg_sysctl_init();
+
 	/* please register your hooks at the end of init. */
 	register_frame_group_vendor_hooks();
 
 	ofb_debug("oplus_bsp_frame_boost.ko init succeed!!\n");
-
-	stune_boost[BOOST_SF_FREQ_GPU] = 60;
-	stune_boost[BOOST_SF_MIGR_GPU] = 60;
 
 out:
 	return ret;

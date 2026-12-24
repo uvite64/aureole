@@ -2757,7 +2757,7 @@ int frame_group_init(void)
 	schedtune_spc_rdiv = reciprocal_value(100);
 
 	if (!build_clusters()) {
-		ret = -1;
+		ret = -EINVAL;
 		ofb_err("failed to build sched cluster\n");
 		goto out;
 	}
