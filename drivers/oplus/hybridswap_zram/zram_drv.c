@@ -2243,6 +2243,9 @@ static int __init zram_init(void)
 	ret = hybridswap_pre_init();
 	if (ret)
 		goto out_error;
+
+	/* The memcg files of HybridSwap can't be removed again */
+	__module_get(THIS_MODULE);
 #endif
 	return 0;
 

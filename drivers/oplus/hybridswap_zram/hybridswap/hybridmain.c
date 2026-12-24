@@ -357,24 +357,6 @@ err_out_mem_cgroup_alloc:
 	return rc;
 }
 
-static void unregister_all_hook(void)
-{
-	UNREGISTER_HOOK(mem_cgroup_alloc);
-	UNREGISTER_HOOK(mem_cgroup_free);
-	UNREGISTER_HOOK(mem_cgroup_css_offline);
-	UNREGISTER_HOOK(mem_cgroup_css_online);
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_HEALTHINFO)
-	UNREGISTER_HOOK(shrink_node_memcgs);
-#endif /* CONFIG_OPLUS_FEATURE_HEALTHINFO */
-#ifdef CONFIG_HYBRIDSWAP_CORE
-	UNREGISTER_HOOK(mem_cgroup_id_remove);
-#endif
-#ifdef CONFIG_HYBRIDSWAP_SWAPD
-	unregister_trace_android_vh_tune_scan_type(hybridswapd_ops->vh_tune_scan_type, NULL);
-	unregister_trace_android_vh_rmqueue(hybridswapd_ops->vh_rmqueue, NULL);
-#endif
-}
-
 unsigned long memcg_anon_pages(struct mem_cgroup *memcg)
 {
 	if (unlikely(!memcg))
@@ -1078,15 +1060,4 @@ error_out:
 	kmem_cache_destroy(hybridswap_cache);
 	hybridswap_cache = NULL;
 	return ret;
-}
-
-void __exit hybridswap_exit(void)
-{
-	unregister_all_hook();
-
-#ifdef CONFIG_HYBRIDSWAP_SWAPD
-	hybridswapd_ops->pre_deinit();
-#endif
-	kmem_cache_destroy(hybridswap_cache);
-	hybridswap_cache = NULL;
 }
