@@ -182,7 +182,7 @@ static int pids_clean_and_show(char *buffer, int size)
 				list_del(&pos->list);
 				kfree(pos);
 			} else {
-				len += snprintf(buffer + len, size - len, "pid=%d comm=%s tgid=%d\n",
+				len += scnprintf(buffer + len, size - len, "pid=%d comm=%s tgid=%d\n",
 					task->pid, task->comm, task->tgid);
 			}
 
@@ -229,7 +229,7 @@ static ssize_t proc_enabled_read(struct file *file, char __user *buf,
 	char buffer[20];
 	size_t len = 0;
 
-	len = snprintf(buffer, sizeof(buffer), "enabled=%d\n", sa_audio_perf_enable);
+	len = scnprintf(buffer, sizeof(buffer), "enabled=%d\n", sa_audio_perf_enable);
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
@@ -279,7 +279,7 @@ static ssize_t proc_debug_read(struct file *file, char __user *buf,
 	size_t len = 0;
 
 	if (!sa_audio_debug_enable)
-		len = snprintf(buffer, sizeof(buffer), "debug=%d\n", sa_audio_debug_enable);
+		len = scnprintf(buffer, sizeof(buffer), "debug=%d\n", sa_audio_debug_enable);
 	else
 		len = pids_clean_and_show(buffer, sizeof(buffer));
 
@@ -323,7 +323,7 @@ static ssize_t proc_status_read(struct file *file, char __user *buf,
 	char buffer[20];
 	size_t len = 0;
 
-	len = snprintf(buffer, sizeof(buffer), "status=%d\n", sa_audio_perf_status);
+	len = scnprintf(buffer, sizeof(buffer), "status=%d\n", sa_audio_perf_status);
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
@@ -363,7 +363,7 @@ static ssize_t proc_threshold_util_read(struct file *file, char __user *buf,
 	char buffer[20];
 	size_t len = 0;
 
-	len = snprintf(buffer, sizeof(buffer), "threshold_util=%d\n", sa_audio_threshold_util);
+	len = scnprintf(buffer, sizeof(buffer), "threshold_util=%d\n", sa_audio_threshold_util);
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }

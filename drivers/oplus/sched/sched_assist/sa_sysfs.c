@@ -86,7 +86,7 @@ static ssize_t proc_debug_enabled_read(struct file *file, char __user *buf,
 	char buffer[20];
 	size_t len = 0;
 
-	len = snprintf(buffer, sizeof(buffer), "debug_enabled=%d\n", global_debug_enabled);
+	len = scnprintf(buffer, sizeof(buffer), "debug_enabled=%d\n", global_debug_enabled);
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
@@ -121,7 +121,7 @@ static ssize_t proc_sched_assist_enabled_read(struct file *file, char __user *bu
 	char buffer[13];
 	size_t len = 0;
 
-	len = snprintf(buffer, sizeof(buffer), "enabled=%d\n", global_sched_assist_enabled);
+	len = scnprintf(buffer, sizeof(buffer), "enabled=%d\n", global_sched_assist_enabled);
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
@@ -169,7 +169,7 @@ static ssize_t proc_sched_assist_scene_read(struct file *file, char __user *buf,
 	char buffer[13];
 	size_t len = 0;
 
-	len = snprintf(buffer, sizeof(buffer), "scene=%d\n", global_sched_assist_scene);
+	len = scnprintf(buffer, sizeof(buffer), "scene=%d\n", global_sched_assist_scene);
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
@@ -298,16 +298,16 @@ static ssize_t proc_ux_task_read(struct file *file, char __user *buf,
 		struct oplus_task_struct *ots;
 		ots = get_oplus_task_struct(task);
 		if (IS_ERR_OR_NULL(ots)) {
-			len = snprintf(buffer, sizeof(buffer), "Ots is null\n");
+			len = scnprintf(buffer, sizeof(buffer), "Ots is null\n");
 		} else {
-			len = snprintf(buffer, sizeof(buffer), "comm=%s pid=%d tgid=%d ux_state=0x%08x ux_prio=%d ux_nice=%d inherit=%llx(bi:%d rw:%d mu:%d) im_flag=0x%08lx\n",
+			len = scnprintf(buffer, sizeof(buffer), "comm=%s pid=%d tgid=%d ux_state=0x%08x ux_prio=%d ux_nice=%d inherit=%llx(bi:%d rw:%d mu:%d) im_flag=0x%08lx\n",
 				task->comm, task->pid, task->tgid, ots->ux_state, ots->ux_priority, ots->ux_nice, oplus_get_inherit_ux(task),
 				test_inherit_ux(task, INHERIT_UX_BINDER), test_inherit_ux(task, INHERIT_UX_RWSEM), test_inherit_ux(task, INHERIT_UX_MUTEX),
 				ots->im_flag);
 		}
 		put_task_struct(task);
 	} else
-		len = snprintf(buffer, sizeof(buffer), "Can not find task\n");
+		len = scnprintf(buffer, sizeof(buffer), "Can not find task\n");
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
@@ -680,11 +680,11 @@ static ssize_t proc_im_flag_read(struct file *file, char __user *buf,
 	task = find_task_by_vpid(global_im_flag_pid);
 	if (task) {
 		get_task_struct(task);
-		len = snprintf(buffer, sizeof(buffer), "comm=%s pid=%d tgid=%d im_flag=0x%08lx\n",
+		len = scnprintf(buffer, sizeof(buffer), "comm=%s pid=%d tgid=%d im_flag=0x%08lx\n",
 			task->comm, task->pid, task->tgid, oplus_get_im_flag(task));
 		put_task_struct(task);
 	} else
-		len = snprintf(buffer, sizeof(buffer), "Can not find task\n");
+		len = scnprintf(buffer, sizeof(buffer), "Can not find task\n");
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
@@ -788,11 +788,11 @@ static ssize_t proc_im_flag_app_read(struct file *file, char __user *buf,
 	task = find_task_by_vpid(global_im_flag_pid);
 	if (task && can_access_im_flag_app(task)) {
 		get_task_struct(task);
-		len = snprintf(buffer, sizeof(buffer), "comm=%s pid=%d tgid=%d im_flag=0x%08lx\n",
+		len = scnprintf(buffer, sizeof(buffer), "comm=%s pid=%d tgid=%d im_flag=0x%08lx\n",
 			task->comm, task->pid, task->tgid, oplus_get_im_flag(task));
 		put_task_struct(task);
 	} else
-		len = snprintf(buffer, sizeof(buffer), "Can not find task\n");
+		len = scnprintf(buffer, sizeof(buffer), "Can not find task\n");
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
@@ -872,7 +872,7 @@ static ssize_t proc_sched_impt_task_read(struct file *file, char __user *buf,
 	char buffer[32];
 	size_t len = 0;
 
-	len = snprintf(buffer, sizeof(buffer), "top(%d %u) au(%d)\n", save_top_app_tgid, top_app_type, save_audio_tgid);
+	len = scnprintf(buffer, sizeof(buffer), "top(%d %u) au(%d)\n", save_top_app_tgid, top_app_type, save_audio_tgid);
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
@@ -907,7 +907,7 @@ static ssize_t proc_lowend_plat_opt_read(struct file *file, char __user *buf,
 	char buffer[32];
 	size_t len = 0;
 
-	len = snprintf(buffer, sizeof(buffer), "lowend_plat_opt=%d\n", global_lowend_plat_opt);
+	len = scnprintf(buffer, sizeof(buffer), "lowend_plat_opt=%d\n", global_lowend_plat_opt);
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
