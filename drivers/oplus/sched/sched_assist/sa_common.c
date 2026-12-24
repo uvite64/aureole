@@ -573,14 +573,14 @@ void set_im_flag_with_bit(int im_flag, struct task_struct *task)
 {
 	struct oplus_task_struct *ots = NULL;
 
-	if (im_flag < 0)
+	if (im_flag < 0 || im_flag >= IM_FLAG_CLEAR + BITS_PER_LONG)
 		return;
 
 	ots = get_oplus_task_struct(task);
 	if (IS_ERR_OR_NULL(ots))
 		return;
 
-	if (im_flag <= IM_FLAG_CLEAR) {
+	if (im_flag < IM_FLAG_CLEAR) {
 		set_bit(im_flag, &ots->im_flag);
 	} else {
 		clear_bit((im_flag - IM_FLAG_CLEAR), &ots->im_flag);
