@@ -592,6 +592,19 @@ static int im_flag_set_handle(struct task_struct *task, int im_flag)
 	return 0;
 }
 
+static struct task_struct *get_task_by_pid(pid_t pid)
+{
+	struct task_struct *task;
+
+	rcu_read_lock();
+	task = find_task_by_vpid(pid);
+	if (task)
+		get_task_struct(task);
+	rcu_read_unlock();
+
+	return task;
+}
+
 bool is_kthread(struct task_struct *tsk)
 {
 	return !!(tsk->flags & PF_KTHREAD);
@@ -652,17 +665,12 @@ static ssize_t proc_im_flag_write(struct file *file, const char __user *buf,
 		struct task_struct *task = NULL;
 
 		if (pid > 0 && pid <= PID_MAX_DEFAULT) {
-			rcu_read_lock();
-			task = find_task_by_vpid(pid);
-
-			if (task && !is_kthread(task)) {
-				get_task_struct(task);
-				im_flag_set_handle(task, im_flag);
+			task = get_task_by_pid(pid);
+			if (task) {
+				if (!is_kthread(task))
+					im_flag_set_handle(task, im_flag);
 				put_task_struct(task);
-			} else {
-				ux_debug("Invalid task pid=%d\n", pid);
 			}
-			rcu_read_unlock();
 		}
 	}
 
@@ -677,9 +685,8 @@ static ssize_t proc_im_flag_read(struct file *file, char __user *buf,
 	size_t len = 0;
 	struct task_struct *task = NULL;
 
-	task = find_task_by_vpid(global_im_flag_pid);
+	task = get_task_by_pid(global_im_flag_pid);
 	if (task) {
-		get_task_struct(task);
 		len = scnprintf(buffer, sizeof(buffer), "comm=%s pid=%d tgid=%d im_flag=0x%08lx\n",
 			task->comm, task->pid, task->tgid, oplus_get_im_flag(task));
 		put_task_struct(task);
@@ -753,19 +760,11 @@ static ssize_t proc_im_flag_app_write(struct file *file, const char __user *buf,
 		struct task_struct *task = NULL;
 
 		if (pid > 0 && pid <= PID_MAX_DEFAULT) {
-			rcu_read_lock();
-			task = find_task_by_vpid(pid);
-			if (task) {
-				get_task_struct(task);
-			}
-			rcu_read_unlock();
-
+			task = get_task_by_pid(pid);
 			if (task) {
 				if (can_access_im_flag_app(task))
 					im_flag_set_handle(task, im_flag);
 				put_task_struct(task);
-			} else {
-				ux_debug("Can not find task with pid=%d", pid);
 			}
 		}
 	}
@@ -785,14 +784,15 @@ static ssize_t proc_im_flag_app_read(struct file *file, char __user *buf,
 	size_t len = 0;
 	struct task_struct *task = NULL;
 
-	task = find_task_by_vpid(global_im_flag_pid);
-	if (task && can_access_im_flag_app(task)) {
-		get_task_struct(task);
+	task = get_task_by_pid(global_im_flag_pid);
+	if (task && can_access_im_flag_app(task))
 		len = scnprintf(buffer, sizeof(buffer), "comm=%s pid=%d tgid=%d im_flag=0x%08lx\n",
 			task->comm, task->pid, task->tgid, oplus_get_im_flag(task));
-		put_task_struct(task);
-	} else
+	else
 		len = scnprintf(buffer, sizeof(buffer), "Can not find task\n");
+
+	if (task)
+		put_task_struct(task);
 
 	return simple_read_from_buffer(buf, count, ppos, buffer, len);
 }
