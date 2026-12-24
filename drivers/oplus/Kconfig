@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 menu "OPLUS drivers"
 
+source "drivers/oplus/hybridswap_zram/Kconfig"
 source "drivers/oplus/zstdn/Kconfig"
 
 endmenu

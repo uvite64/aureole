@@ -3,4 +3,5 @@
 # Makefile for the drivers from the OnePlus/OPPO kernel sources
 #
 
+obj-$(CONFIG_HYBRIDSWAP_ZRAM)	+= hybridswap_zram/
 obj-$(CONFIG_CRYPTO_ZSTDN)	+= zstdn/

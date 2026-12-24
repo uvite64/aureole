@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config HYBRIDSWAP_ZRAM
+	tristate "Compressed RAM block device with HybridSwap support"
+	depends on BLOCK && SYSFS && ZSMALLOC && CRYPTO && ZRAM=n
+	select CRYPTO_LZO
+	help
+	  This is the zram driver of OnePlus. It creates the same /dev/zram0
+	  as the in-tree driver and replaces it, so only one of them can be
+	  enabled.
+
+	  See Documentation/admin-guide/blockdev/zram.rst for more information.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called oplus_bsp_hybridswap_zram.
+
+config HYBRIDSWAP_ZRAM_WRITEBACK
+	bool "Write back incompressible or idle page to backing device"
+	depends on HYBRIDSWAP_ZRAM
+	help
+	  Same as ZRAM_WRITEBACK, for the driver above. This can not be used
+	  together with HybridSwap, which has its own backing store.
+
+config HYBRIDSWAP_ZRAM_MEMORY_TRACKING
+	bool "Track zRam block status"
+	depends on HYBRIDSWAP_ZRAM && DEBUG_FS
+	help
+	  Same as ZRAM_MEMORY_TRACKING, for the driver above.
+
+config HYBRIDSWAP
+	bool "HybridSwap"
+	depends on HYBRIDSWAP_ZRAM && !HYBRIDSWAP_ZRAM_WRITEBACK
+	depends on MEMCG && SWAP
+	help
+	  HybridSwap reclaims anonymous memory ahead of time, according to
+	  the app scores which userspace sets for each memory cgroup. The
+	  hybridswapd thread compresses the pages into zram, and can move
+	  the coldest part of zram to a backing device ("eswap").
+
+	  It does nothing until userspace enables it in sysfs.
+
+	  If unsure, say N.
+
+config HYBRIDSWAP_SWAPD
+	def_bool HYBRIDSWAP
+
+config HYBRIDSWAP_CORE
+	def_bool HYBRIDSWAP
