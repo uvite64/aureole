@@ -38,8 +38,6 @@ static int set_ua_status(void __user *uarg)
 	}
 
 	/* TODO: save different states in unsigned long value, one bit for one state */
-	pr_info("[xieliujie] set_ua_status: status=%d\n", info.status);
-
 	if (info.status >= 0 && info.status < UA_MAX_STATUS)
 		set_bit(info.status, &g_ua_status);
 
@@ -59,8 +57,6 @@ static int get_util_info(void __user *uarg)
 		return -EFAULT;
 	}
 
-	pr_err("[xieliujie] get_util_info: info.status=%d info.prev=%lu info.curr=%lu\n",
-		info.status, info.frame_prev_util_scale, info.frame_curr_util_scale);
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
 	fbg_get_prev_util(&info.frame_prev_util_scale);
@@ -94,7 +90,6 @@ static long cpu_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		return get_util_info(uarg);
 
 	default:
-		pr_err("error cmd=%u\n", cmd);
 		ret = -EINVAL;
 	}
 
