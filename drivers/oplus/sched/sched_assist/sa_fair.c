@@ -456,12 +456,7 @@ inline void oplus_check_preempt_wakeup(struct rq *rq, struct task_struct *p, boo
 EXPORT_SYMBOL(oplus_check_preempt_wakeup);
 
 
-/* implement vender hook in driver/android/fair.c */
-void android_rvh_place_entity_handler(void *unused, struct cfs_rq *cfs_rq, struct sched_entity *se, int initial, u64 vruntime)
-{
-}
-
-void android_rvh_check_preempt_tick_handler(void *unused, struct task_struct *task,
+/* implement vender hook in driver/android/fair.c */void android_rvh_check_preempt_tick_handler(void *unused, struct task_struct *task,
 			unsigned long *ideal_runtime, bool *skip_preempt,
 			unsigned long delta_exec, struct cfs_rq *cfs_rq,
 			struct sched_entity *se, unsigned int granularity)
@@ -573,15 +568,5 @@ void android_rvh_can_migrate_task_handler(void *unused, struct task_struct *p, i
 #endif
 }
 
-void task_tpd_mask(struct task_struct *tsk, cpumask_t *request)
-{
-}
-EXPORT_SYMBOL(task_tpd_mask);
-
-bool task_tpd_check(struct task_struct *tsk, int dst_cpu)
-{
-	return true;
-}
-EXPORT_SYMBOL(task_tpd_check);
 
 

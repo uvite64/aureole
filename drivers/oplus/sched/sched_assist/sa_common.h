@@ -553,7 +553,6 @@ void adjust_rt_lowest_mask(struct task_struct *p, struct cpumask *local_cpu_mask
 bool sa_skip_rt_sync(struct rq *rq, struct task_struct *p, bool *sync);
 bool sa_rt_skip_ux_cpu(int cpu);
 
-/* s64 account_ux_runtime(struct rq *rq, struct task_struct *curr); */
 unsigned int ux_task_exec_limit(struct task_struct *p);
 void opt_ss_lock_contention(struct task_struct *p, unsigned long old_im, int new_im);
 
@@ -561,7 +560,6 @@ void opt_ss_lock_contention(struct task_struct *p, unsigned long old_im, int new
 void android_vh_build_sched_domains_handler(void *unused, bool has_asym);
 
 /* register vender hook in kernel/sched/rt.c */
-void android_rvh_select_task_rq_rt_handler(void *unused, struct task_struct *p, int prev_cpu, int sd_flag, int wake_flags, int *new_cpu);
 void android_rvh_find_lowest_rq_handler(void *unused, struct task_struct *p, struct cpumask *local_cpu_mask, int ret, int *best_cpu);
 
 /* register vender hook in kernel/sched/core.c */
@@ -571,8 +569,6 @@ void android_rvh_dequeue_task_handler(void *unused, struct rq *rq, struct task_s
 void android_rvh_schedule_handler(void *unused, struct task_struct *prev, struct task_struct *next, struct rq *rq);
 void android_vh_scheduler_tick_handler(void *unused, struct rq *rq);
 
-/* register vendor hook in kernel/cgroup/cgroup-v1.c */
-void android_vh_cgroup_set_task_handler(void *unused, int ret, struct task_struct *task);
 /* register vendor hook in kernel/signal.c  */
 void android_vh_do_send_sig_handler(void *unused, int sig, struct task_struct *cur, struct task_struct *p);
 

@@ -9,9 +9,6 @@
 
 extern struct ux_sched_cputopo ux_sched_cputopo;
 
-void task_tpd_mask(struct task_struct *tsk, cpumask_t *request);
-bool task_tpd_check(struct task_struct *tsk, int dst_cpu);
-
 bool should_ux_task_skip_cpu(struct task_struct *task, unsigned int dst_cpu);
 bool should_ux_task_skip_eas(struct task_struct *p);
 bool set_ux_task_to_prefer_cpu(struct task_struct *task, int *orig_target_cpu);
@@ -25,7 +22,6 @@ extern struct ux_sched_cputopo ux_sched_cputopo;
 
 
 /* register vender hook in kernel/sched/fair.c */
-void android_rvh_place_entity_handler(void *unused, struct cfs_rq *cfs_rq, struct sched_entity *se, int initial, u64 vruntime);
 void android_rvh_check_preempt_tick_handler(void *unused, struct task_struct *task,
 			unsigned long *ideal_runtime, bool *skip_preempt,
 			unsigned long delta_exec, struct cfs_rq *cfs_rq,

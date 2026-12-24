@@ -657,49 +657,6 @@ bool prio_higher(int a, int b)
 	return false;
 }
 
-/*s64 __maybe_unused account_ux_runtime(struct rq *rq, struct task_struct *curr)
-{
-	struct oplus_rq *orq = (struct oplus_rq *) rq->android_oem_data1;
-	struct oplus_task_struct *ots = get_oplus_task_struct(curr);
-	s64 delta;
-	unsigned int limit;
-
-	if (IS_ERR_OR_NULL(ots))
-		return;
-
-	lockdep_assert_held(&rq->lock);
-
-	if (!(rq->clock_update_flags & RQCF_UPDATED))
-		update_rq_clock(rq);
-
-	delta = curr->se.sum_exec_runtime - ots->sum_exec_baseline;
-
-	if (delta < 0)
-		delta = 0;
-	else
-		delta += rq_clock_task(rq) - curr->se.exec_start;
-
-	if (delta < CFS_SCHED_MIN_GRAN)
-		return delta;
-
-	ots->sum_exec_baseline += delta;
-	ots->total_exec += delta;
-
-	ots->vruntime += calc_delta_fair(delta, ots->ux_priority);
-
-	limit = ux_task_exec_limit(curr);
-	if (ots->total_exec > limit) {
-		remove_ux_task(orq, ots);
-		put_task_struct(curr);
-	} else {
-		// if ux slice has expired but total exectime not, just requeue without put/get task_struct
-		remove_ux_task(orq, ots);
-		insert_task_to_ux_timeline(ots, orq);
-	}
-
-	return delta;
-}*/
-
 static void enqueue_ux_thread(struct rq *rq, struct task_struct *p)
 {
 	struct oplus_rq *orq;
@@ -958,28 +915,6 @@ bool im_mali(const char *comm)
 }
 
 
-bool cgroup_check_set_sched_assist_boost(char *comm)
-{
-	return im_mali(comm);
-}
-
-void cgroup_set_sched_assist_boost_task(struct task_struct *p,  char *comm)
-{
-	int ux_state;
-
-	if (unlikely(cgroup_check_set_sched_assist_boost(comm))) {
-		ux_state = oplus_get_ux_state(p);
-		/* com.android.launcher was UX process even though exit to the background */
-		if (is_top(p) || test_task_ux(p->group_leader)) {
-			oplus_set_ux_state_lock(p, (ux_state | SA_TYPE_HEAVY), true);
-			oplus_set_im_flag(p, IM_FLAG_LIGHT_THREAD);
-		} else {
-			oplus_set_ux_state_lock(p, (ux_state & ~SA_TYPE_HEAVY), true);
-			oplus_set_im_flag(p, 0);
-		}
-	}
-}
-
 void clear_all_inherit_type(struct task_struct *p)
 {
 	struct oplus_task_struct *ots;
@@ -1014,9 +949,6 @@ void sched_assist_target_comm(struct task_struct *task, const char *buf)
 		}
 	}
 #endif
-
-	/*set mali-event-handle ux when task fork*/
-	/*cgroup_set_sched_assist_boost_task(task, comm);*/
 
 	/* mali-event-handle need to keep ux enduringly */
 	if (im_mali(comm)) {
@@ -1308,11 +1240,6 @@ void android_vh_build_sched_domains_handler(void *unused, bool has_asym)
 }
 
 /* register vender hook in  kernel/sched/rt.c */
-void android_rvh_select_task_rq_rt_handler(void *unused,
-			struct task_struct *p, int prev_cpu, int sd_flag, int wake_flags, int *new_cpu)
-{
-}
-
 void android_rvh_find_lowest_rq_handler(void *unused,
 			struct task_struct *p, struct cpumask *local_cpu_mask, int ret, int *best_cpu)
 {
@@ -1457,22 +1384,6 @@ void register_profile_event(void)
 {
 	/* register a notifier to monitor task exit */
 	profile_event_register(PROFILE_TASK_EXIT, &process_exit_notifier_block);
-}
-
-void android_vh_cgroup_set_task_handler(void *unused, int ret, struct task_struct *task)
-{
-	/*struct task_struct *p;
-
-	if (!ret) {
-		rcu_read_lock();
-		if (task == task->group_leader) {
-			p = task;
-			do {
-				cgroup_set_sched_assist_boost_task(task, task->comm);
-			} while_each_thread(p, task);
-		}
-		rcu_read_unlock();
-	}*/
 }
 
 void android_vh_sched_setaffinity_early_handler(void *unused, struct task_struct *task, const struct cpumask *new_mask, int *skip)
