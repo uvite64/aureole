@@ -251,9 +251,30 @@ static void __exit zram_opt_exit(void)
 module_init(zram_opt_init);
 module_exit(zram_opt_exit);
 
-module_param_named(vm_swappiness, g_swappiness, int, S_IRUGO | S_IWUSR);
-module_param_named(direct_vm_swappiness, g_direct_swappiness, int, S_IRUGO | S_IWUSR);
+static int swappiness_param_set(const char *val, const struct kernel_param *kp)
+{
+	unsigned int swappiness;
+	int ret;
+
+	ret = kstrtouint(val, 0, &swappiness);
+	if (ret)
+		return ret;
+	if (swappiness > 200)
+		return -EINVAL;
+
+	return param_set_int(val, kp);
+}
+
+static const struct kernel_param_ops swappiness_param_ops = {
+	.set = swappiness_param_set,
+	.get = param_get_int,
+};
+
+module_param_cb(vm_swappiness, &swappiness_param_ops, &g_swappiness, 0644);
+module_param_cb(direct_vm_swappiness, &swappiness_param_ops,
+		&g_direct_swappiness, 0644);
 module_param_named(kswapd_pid, g_kswapd_pid, int, S_IRUGO | S_IWUSR);
 module_param_named(kcompactd_pid, g_kcompactd_pid, int, S_IRUGO | S_IWUSR);
-module_param_named(hybridswapd_swappiness, g_hybridswapd_swappiness, int, S_IRUGO | S_IWUSR);
+module_param_cb(hybridswapd_swappiness, &swappiness_param_ops,
+		&g_hybridswapd_swappiness, 0644);
 MODULE_LICENSE("GPL v2");
