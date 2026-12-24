@@ -3104,7 +3104,6 @@ static void __move_to_zram(struct zram *zram, u32 index, unsigned long handle,
 static int move_to_zram(struct zram *zram, u32 index, struct io_extent *io_ext)
 {
 	unsigned long handle, eswpentry;
-	struct mem_cgroup *mcg = NULL;
 	int size, i;
 	u8 *dst = NULL;
 
@@ -3121,7 +3120,6 @@ static int move_to_zram(struct zram *zram, u32 index, struct io_extent *io_ext)
 		return -EINVAL;
 	}
 
-	mcg = io_ext->mcg;
 	zram_slot_lock(zram, index);
 	eswpentry = zram_get_handle(zram, index);
 	if (zram_test_overwrite(zram, index, io_ext->ext_id)) {

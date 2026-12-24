@@ -996,7 +996,6 @@ ssize_t hybridswap_enable_store(struct device *dev,
 	int ret;
 	unsigned long val;
 	char *kbuf;
-	struct zram *zram;
 
 	kbuf = strstrip((char *)buf);
 	ret = kstrtoul(kbuf, 0, &val);
@@ -1007,7 +1006,6 @@ ssize_t hybridswap_enable_store(struct device *dev,
 	}
 
 	mutex_lock(&hybridswap_enable_lock);
-	zram = dev_to_zram(dev);
 	if (val == 0)
 		hybridswap_disable(zram_arr);
 	else
