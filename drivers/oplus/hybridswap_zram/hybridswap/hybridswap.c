@@ -2506,7 +2506,7 @@ static int hybridswap_core_init(struct zram *zram)
 		hybridswap_global_setting_deinit();
 	}
 
-	return 0;
+	return ret;
 }
 
 int hybridswap_set_enable_init(bool en)
@@ -2575,32 +2575,40 @@ ssize_t hybridswap_core_enable_show(struct device *dev,
 ssize_t backing_dev_store(struct device *dev,
 			  struct device_attribute *attr, const char *buf, size_t len)
 {
-	struct zram *zram;
-	int ret = 0;
+	struct zram *zram = dev_to_zram(dev);
+	int ret;
 
 	if (len > (DEVICE_NAME_LEN - 1)) {
 		log_err("buf %s len %zu is too long\n", buf, len);
 		return -EINVAL;
 	}
 
-	memcpy(loop_device, buf, len);
-	loop_device[len] = '\0';
-	strstrip(loop_device);
-
-	zram = dev_to_zram(dev);
 	down_write(&zram->init_lock);
 	if (zram->disksize == 0) {
 		log_err("disksize is 0\n");
+		ret = -EINVAL;
 		goto out;
 	}
 
+	if (zram->backing_dev) {
+		log_err("already using %s\n", loop_device);
+		ret = -EBUSY;
+		goto out;
+	}
+
+	memcpy(loop_device, buf, len);
+	loop_device[len] = '\0';
+	strim(loop_device);
+
 	ret = hybridswap_core_init(zram);
-	if (ret)
+	if (ret) {
 		log_err("core_init init failed\n");
+		loop_device[0] = '\0';
+	}
 
 out:
 	up_write(&zram->init_lock);
-	return len;
+	return ret ? ret : len;
 }
 
 ssize_t backing_dev_show(struct device *dev,
