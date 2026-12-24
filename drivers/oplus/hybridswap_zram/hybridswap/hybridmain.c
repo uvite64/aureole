@@ -752,7 +752,7 @@ static int mem_cgroup_force_swapin_write(struct cgroup_subsys_state *css,
 #ifdef CONFIG_HYBRIDSWAP_CORE
 	ret = hybridswap_batch_out(memcg, size, val ? true : false);
 #endif
-	log_err("ret:%d uid:%d size:%lu\n", ret,
+	log_info("ret:%d uid:%d size:%lu\n", ret,
 		(int)atomic64_read(&hybs->app_uid), size);
 
 	return 0;
