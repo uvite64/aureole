@@ -57,16 +57,20 @@ static int register_zram_opt_vendor_hooks(void)
 	ret = register_trace_android_vh_tune_swappiness(zo_set_swappiness, NULL);
 	if (ret != 0) {
 		pr_err("register_trace_android_vh_set_swappiness failed! ret=%d\n", ret);
-		goto out;
+		return ret;
 	}
 
 	ret = register_trace_android_vh_tune_inactive_ratio(zo_set_inactive_ratio, NULL);
 	if (ret != 0) {
 		pr_err("register_trace_android_vh_tune_inactive_ratio failed! ret=%d\n", ret);
-		goto out;
+		goto err_swappiness;
 	}
 
-out:
+	return 0;
+
+err_swappiness:
+	unregister_trace_android_vh_tune_swappiness(zo_set_swappiness, NULL);
+	tracepoint_synchronize_unregister();
 	return ret;
 }
 
@@ -75,7 +79,8 @@ static void unregister_zram_opt_vendor_hooks(void)
 	unregister_trace_android_vh_tune_swappiness(zo_set_swappiness, NULL);
 	unregister_trace_android_vh_tune_inactive_ratio(zo_set_inactive_ratio, NULL);
 
-	return;
+	/* wait for the probes which are still running */
+	tracepoint_synchronize_unregister();
 }
 
 static inline bool debug_get_val(char *buf, char *token, unsigned long *val)
@@ -183,7 +188,7 @@ static int __init create_swappiness_para_proc(void)
 	return -ENOMEM;
 }
 
-static void __exit destroy_swappiness_para_proc(void)
+static void destroy_swappiness_para_proc(void)
 {
 	proc_remove(para_entry);
 	para_entry = NULL;
