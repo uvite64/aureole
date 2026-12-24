@@ -11,3 +11,17 @@ config OPLUS_FEATURE_KSWAPD_OPT
 
 	  To compile this driver as a module, choose M here: the module
 	  will be called oplus_bsp_kswapd_opt.
+
+config OPLUS_FEATURE_ZRAM_OPT
+	tristate "Separate swappiness for kswapd and direct reclaim"
+	depends on ANDROID_VENDOR_HOOKS && PROC_FS && SWAP
+	help
+	  This driver replaces vm.swappiness and the swappiness of the memory
+	  cgroups with two values, 160 for kswapd and 60 for direct reclaim.
+	  Both can be changed in /proc/oplus_mem/swappiness_para.
+
+	  It is active as soon as the module is loaded, and only makes sense
+	  when the swap device is a zram.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called oplus_bsp_zram_opt.
