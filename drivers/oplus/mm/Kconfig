@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config OPLUS_FEATURE_KSWAPD_OPT
+	tristate "Kswapd tuning for costly allocations"
+	depends on ANDROID_VENDOR_HOOKS && PROC_FS
+	help
+	  Large allocations which can fall back to smaller ones should not
+	  wake up kswapd. This driver takes care of that for DMA and kvmalloc
+	  allocations, and has statistics about what keeps kswapd busy.
+
+	  All of it is off until userspace enables it in /proc/oplus_mem.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called oplus_bsp_kswapd_opt.

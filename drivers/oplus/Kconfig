@@ -2,6 +2,7 @@
 menu "OPLUS drivers"
 
 source "drivers/oplus/hybridswap_zram/Kconfig"
+source "drivers/oplus/mm/Kconfig"
 source "drivers/oplus/thermal/Kconfig"
 source "drivers/oplus/zstdn/Kconfig"
 
