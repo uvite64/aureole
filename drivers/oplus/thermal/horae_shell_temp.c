@@ -115,6 +115,7 @@ static int horae_shell_remove(struct platform_device *pdev)
 	if (hst) {
 		platform_set_drvdata(pdev, NULL);
 		thermal_zone_device_unregister(hst->tzd);
+		ida_simple_remove(&shell_temp_ida, hst->shell_id);
 		kfree(hst);
 	}
 
