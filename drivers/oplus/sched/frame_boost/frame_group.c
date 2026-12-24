@@ -319,14 +319,40 @@ static inline struct frame_group *task_get_frame_group(struct oplus_task_struct 
 
 static inline raw_spinlock_t *task_get_frame_group_lock(struct oplus_task_struct *ots)
 {
-	if (ots->fbg_state & FRAME_COMPOSITION)
+	u8 state = READ_ONCE(ots->fbg_state);
+
+	if (state & FRAME_COMPOSITION)
 		return &sf_fbg_lock;
-	else if (ots->fbg_state & FRAME_GAME)
+	else if (state & FRAME_GAME)
 		return &game_fbg_lock;
-	else if (ots->fbg_state & FRAME_INPUTMETHOD)
+	else if (state & FRAME_INPUTMETHOD)
 		return &inputmethod_fbg_lock;
 	else
 		return &def_fbg_lock;
+}
+
+static inline bool task_in_frame_group(struct oplus_task_struct *ots)
+{
+	return READ_ONCE(ots->fbg_state) & (STATIC_FRAME_TASK | BINDER_FRAME_TASK);
+}
+
+/*
+ * Lock the group of a task and return it, or NULL if the task is in no group.
+ * The task can leave its group until the lock is taken, but not after that.
+ */
+static struct frame_group *task_lock_frame_group(struct oplus_task_struct *ots,
+	raw_spinlock_t **lock, unsigned long *flags)
+{
+	while (task_in_frame_group(ots)) {
+		*lock = task_get_frame_group_lock(ots);
+		raw_spin_lock_irqsave(*lock, *flags);
+		if (likely(task_in_frame_group(ots) &&
+			   *lock == task_get_frame_group_lock(ots)))
+			return task_get_frame_group(ots);
+		raw_spin_unlock_irqrestore(*lock, *flags);
+	}
+
+	return NULL;
 }
 
 static inline int get_frame_group_id(struct frame_group *grp)
@@ -551,6 +577,7 @@ static bool add_task_to_frame_group(struct frame_group *grp, struct task_struct 
 {
 	struct oplus_task_struct *ots = get_oplus_task_struct(task);
 	raw_spinlock_t *lock;
+	u8 state = STATIC_FRAME_TASK;
 
 	WARN_ON_ONCE(!rcu_read_lock_held());
 	if (IS_ERR_OR_NULL(ots))
@@ -565,14 +592,15 @@ static bool add_task_to_frame_group(struct frame_group *grp, struct task_struct 
 
 	get_task_struct(task);
 	list_add(&ots->fbg_list, &grp->tasks);
-	ots->fbg_state = STATIC_FRAME_TASK;
 
 	if (grp == &sf_composition_group)
-		ots->fbg_state |= FRAME_COMPOSITION;
+		state |= FRAME_COMPOSITION;
 	else if (grp == &game_frame_boost_group)
-		ots->fbg_state |= FRAME_GAME;
+		state |= FRAME_GAME;
 	else if (grp == &inputmethod_frame_boost_group)
-		ots->fbg_state |= FRAME_INPUTMETHOD;
+		state |= FRAME_INPUTMETHOD;
+	/* task_lock_frame_group() must not see a part of it */
+	WRITE_ONCE(ots->fbg_state, state);
 
 	/* Static frame task's depth is zero */
 	ots->fbg_depth = 0;
@@ -731,6 +759,19 @@ static inline bool is_same_uid(struct task_struct *p, struct task_struct *grp_ui
 	return (p_uid == ui_uid);
 }
 
+/* The caller only holds the lock of @grp, the task may be in another one */
+static struct task_struct *remove_task_from_this_group(struct frame_group *grp,
+	struct task_struct *tsk)
+{
+	struct oplus_task_struct *ots = get_oplus_task_struct(tsk);
+
+	if (IS_ERR_OR_NULL(ots) || !task_in_frame_group(ots) ||
+	    task_get_frame_group(ots) != grp)
+		return NULL;
+
+	return remove_task_from_frame_group(tsk);
+}
+
 bool add_rm_related_frame_task(int grp_id, int pid, int tid, int add, int r_depth, int r_width)
 {
 	unsigned long flags;
@@ -750,7 +791,7 @@ bool add_rm_related_frame_task(int grp_id, int pid, int tid, int add, int r_dept
 	if (add && is_same_uid(tsk, grp->ui)) {
 		add_task_to_frame_group(grp, tsk);
 	} else if (!add) {
-		task_removed = remove_task_from_frame_group(tsk);
+		task_removed = remove_task_from_this_group(grp, tsk);
 	}
 	raw_spin_unlock_irqrestore(lock, flags);
 
@@ -773,9 +814,7 @@ bool add_task_to_game_frame_group(int tid, int add)
 	unsigned long flags;
 	struct task_struct *task_removed = NULL;
 	struct task_struct *tsk = NULL;
-	struct frame_group *grp = NULL;
-	struct oplus_task_struct *ots = NULL;
-	raw_spinlock_t *lock;
+	struct frame_group *grp = &game_frame_boost_group;
 	bool success = false;
 
 	rcu_read_lock();
@@ -784,32 +823,18 @@ bool add_task_to_game_frame_group(int tid, int add)
 	if (!tsk || strstr(tsk->comm, "binder:") || strstr(tsk->comm, "HwBinder:"))
 		goto out;
 
-	ots = get_oplus_task_struct(tsk);
-	if (IS_ERR_OR_NULL(ots))
-		goto out;
-
-	lock = fbg_list_entry_lock(tsk);
 	/*
 	 * only the task which not belonged to any group can be added to game_frame_boost_group in this func,
 	 * only the task which belonged to game_frame_boost_group can be removed in this func.
 	 */
-	if ((add && ots->fbg_state)
-		|| (!add && !(ots->fbg_state & FRAME_GAME))) {
-		fbg_list_entry_unlock(lock);
-		goto out;
-	}
-	fbg_list_entry_unlock(lock);
-
-	grp = &game_frame_boost_group;
 	raw_spin_lock_irqsave(&game_fbg_lock, flags);
 	if (add) {
-		add_task_to_frame_group(grp, tsk);
-	} else if (!add) {
-		task_removed = remove_task_from_frame_group(tsk);
+		success = add_task_to_frame_group(grp, tsk);
+	} else {
+		task_removed = remove_task_from_this_group(grp, tsk);
+		success = task_removed;
 	}
 	raw_spin_unlock_irqrestore(&game_fbg_lock, flags);
-
-	success = true;
 out:
 	rcu_read_unlock();
 	if (task_removed) {
@@ -836,12 +861,6 @@ static struct task_struct* remove_binder_from_frame_group(struct task_struct *bi
 
 	lock = fbg_list_entry_lock(binder);
 
-	/* judge two times for hot path performance */
-	if (!(ots_binder->fbg_state & BINDER_FRAME_TASK)) {
-		fbg_list_entry_unlock(lock);
-		return NULL;
-	}
-
 	list_del_init(&ots_binder->fbg_list);
 	ots_binder->fbg_state = NONE_FRAME_TASK;
 	ots_binder->fbg_depth = INVALID_FBG_DEPTH;
@@ -859,13 +878,30 @@ static struct task_struct* remove_binder_from_frame_group(struct task_struct *bi
 	return binder;
 }
 
+static void put_binder_from_frame_group(struct task_struct *binder)
+{
+	struct oplus_task_struct *ots = get_oplus_task_struct(binder);
+	struct task_struct *task_removed;
+	unsigned long flags;
+	raw_spinlock_t *lock;
+
+	if (IS_ERR_OR_NULL(ots) || !task_lock_frame_group(ots, &lock, &flags))
+		return;
+
+	task_removed = remove_binder_from_frame_group(binder);
+	raw_spin_unlock_irqrestore(lock, flags);
+
+	if (task_removed)
+		put_task_struct(task_removed);
+}
+
 static void add_binder_to_frame_group(struct task_struct *binder, struct task_struct *from)
 {
 	struct oplus_task_struct *ots_binder, *ots_from;
 	unsigned long flags;
 	struct frame_group *grp = NULL;
-	bool composition_part = false;
-	raw_spinlock_t *lock;
+	raw_spinlock_t *grp_lock, *lock;
+	u8 state = BINDER_FRAME_TASK;
 
 	if (binder == NULL || from == NULL)
 		return;
@@ -876,21 +912,16 @@ static void add_binder_to_frame_group(struct task_struct *binder, struct task_st
 	if (IS_ERR_OR_NULL(ots_binder) || IS_ERR_OR_NULL(ots_from))
 		return;
 
-	/* game_frame_boost_group and inputmethod_frame_boost_group not add binder task */
-	if (ots_from->fbg_state & (FRAME_GAME | FRAME_INPUTMETHOD | FRAME_PENDING))
+	grp = task_lock_frame_group(ots_from, &grp_lock, &flags);
+	if (!grp)
 		return;
 
-	if (ots_from->fbg_state & FRAME_COMPOSITION) {
-		composition_part = true;
-		grp = &sf_composition_group;
-		raw_spin_lock_irqsave(&sf_fbg_lock, flags);
-	} else {
-		grp = &default_frame_boost_group;
-		raw_spin_lock_irqsave(&def_fbg_lock, flags);
-	}
-
-	if (ots_from->fbg_state == NONE_FRAME_TASK || ots_binder->fbg_state)
+	/* game_frame_boost_group and inputmethod_frame_boost_group not add binder task */
+	if (grp == &game_frame_boost_group || grp == &inputmethod_frame_boost_group)
 		goto unlock;
+
+	if (grp == &sf_composition_group)
+		state |= FRAME_COMPOSITION;
 
 	if (grp->binder_thread_num > MAX_BINDER_THREADS)
 		goto unlock;
@@ -902,7 +933,6 @@ static void add_binder_to_frame_group(struct task_struct *binder, struct task_st
 
 	lock = fbg_list_entry_lock(binder);
 
-	/* judge two times for hot path performance */
 	if (ots_binder->fbg_state) {
 		fbg_list_entry_unlock(lock);
 		goto unlock;
@@ -910,11 +940,7 @@ static void add_binder_to_frame_group(struct task_struct *binder, struct task_st
 
 	get_task_struct(binder);
 	list_add(&ots_binder->fbg_list, &grp->tasks);
-	ots_binder->fbg_state = BINDER_FRAME_TASK;
-
-	if (composition_part)
-		ots_binder->fbg_state |= FRAME_COMPOSITION;
-
+	WRITE_ONCE(ots_binder->fbg_state, state);
 	ots_binder->fbg_depth = ots_from->fbg_depth + 1;
 
 	fbg_list_entry_unlock(lock);
@@ -922,10 +948,7 @@ static void add_binder_to_frame_group(struct task_struct *binder, struct task_st
 	grp->binder_thread_num++;
 
 unlock:
-	if (composition_part)
-		raw_spin_unlock_irqrestore(&sf_fbg_lock, flags);
-	else
-		raw_spin_unlock_irqrestore(&def_fbg_lock, flags);
+	raw_spin_unlock_irqrestore(grp_lock, flags);
 }
 
 /*
@@ -953,24 +976,8 @@ static void fbg_binder_wakeup_hook(void *unused, struct task_struct *caller_task
 static void fbg_binder_restore_priority_hook(void *unused, struct binder_transaction *t,
 	struct task_struct *task)
 {
-	struct task_struct *task_removed = NULL;
-	struct oplus_task_struct *ots = get_oplus_task_struct(task);
-	unsigned long flags;
-	raw_spinlock_t *lock = NULL;
-
-	if (IS_ERR_OR_NULL(ots))
-		return;
-
-	lock = task_get_frame_group_lock(ots);
-
-	if (task != NULL) {
-		raw_spin_lock_irqsave(lock, flags);
-		task_removed = remove_binder_from_frame_group(task);
-		raw_spin_unlock_irqrestore(lock, flags);
-	}
-	if (task_removed) {
-		put_task_struct(task_removed);
-	}
+	if (task != NULL)
+		put_binder_from_frame_group(task);
 }
 
 /*
@@ -983,25 +990,8 @@ static void fbg_binder_restore_priority_hook(void *unused, struct binder_transac
 static void fbg_binder_wait_for_work_hook(void *unused, bool do_proc_work,
 	struct binder_thread *tsk, struct binder_proc *proc)
 {
-	struct task_struct *task_removed = NULL;
-	struct oplus_task_struct *ots = get_oplus_task_struct(tsk->task);
-	unsigned long flags;
-	raw_spinlock_t *lock = NULL;
-
-	if (IS_ERR_OR_NULL(ots))
-		return;
-
-	if (do_proc_work) {
-		lock = task_get_frame_group_lock(ots);
-
-		raw_spin_lock_irqsave(lock, flags);
-		task_removed = remove_binder_from_frame_group(tsk->task);
-		raw_spin_unlock_irqrestore(lock, flags);
-	}
-
-	if (task_removed) {
-		put_task_struct(task_removed);
-	}
+	if (do_proc_work)
+		put_binder_from_frame_group(tsk->task);
 }
 
 static void fbg_sync_txn_recvd_hook(void *unused, struct task_struct *tsk, struct task_struct *from)
@@ -1880,48 +1870,34 @@ static inline void fbg_update_task_util(struct task_struct *tsk, u64 runtime,
 	raw_spinlock_t *lock = NULL;
 	unsigned long flags;
 	u64 wallclock;
-	bool composition_part = false;
-	bool default_part = false;
-	bool inputmethod_part = false;
 
 	ots = get_oplus_task_struct(tsk);
-	if (IS_ERR_OR_NULL(ots) || (ots->fbg_state == NONE_FRAME_TASK) || (ots->fbg_state & PENDING_FRAME_TASK))
+	if (IS_ERR_OR_NULL(ots))
 		return;
 
-	if (ots->fbg_state & FRAME_COMPOSITION) {
-		composition_part = true;
-		grp = &sf_composition_group;
-		lock = &sf_fbg_lock;
-	} else if (ots->fbg_state & FRAME_GAME) {
-		grp = &game_frame_boost_group;
-		lock = &game_fbg_lock;
-	} else if (ots->fbg_state & FRAME_INPUTMETHOD) {
-		inputmethod_part = true;
-		goto skip;
-	} else {
-		default_part = true;
-		grp = &default_frame_boost_group;
-		lock = &def_fbg_lock;
-	}
+	grp = task_lock_frame_group(ots, &lock, &flags);
+	if (!grp)
+		return;
 
-	raw_spin_lock_irqsave(lock, flags);
 	/* When task update running time, doing following works:
 	 * 1) update frame group util;
 	 * 2) update frame group's frame zone;
 	 * 3) try to update cpufreq.
 	 */
-	wallclock = fbg_ktime_get_ns();
-	update_frame_group_util(tsk, runtime, wallclock, default_part, grp);
+	if (grp != &inputmethod_frame_boost_group) {
+		wallclock = fbg_ktime_get_ns();
+		update_frame_group_util(tsk, runtime, wallclock,
+			grp == &default_frame_boost_group, grp);
+	}
 
 	raw_spin_unlock_irqrestore(lock, flags);
 
-skip:
 	if (need_freq_update) {
-		if (composition_part)
+		if (grp == &sf_composition_group)
 			sf_composition_update_cpufreq(tsk);
-		else if (default_part)
+		else if (grp == &default_frame_boost_group)
 			default_group_update_cpufreq();
-		else if (inputmethod_part)
+		else if (grp == &inputmethod_frame_boost_group)
 			inputmethod_update_cpufreq(tsk);
 	}
 }
@@ -1965,11 +1941,11 @@ static void update_group_nr_running(struct task_struct *p, int event)
 	if (IS_ERR_OR_NULL(ots))
 		return;
 
-	grp = task_get_frame_group(ots);
-	lock = task_get_frame_group_lock(ots);
-	group_id = get_frame_group_id(grp);
+	grp = task_lock_frame_group(ots, &lock, &flags);
+	if (!grp)
+		return;
 
-	raw_spin_lock_irqsave(lock, flags);
+	group_id = get_frame_group_id(grp);
 	if (event == PICK_NEXT_TASK && (ots->fbg_state & STATIC_FRAME_TASK)) {
 		ots->fbg_running = true;
 		grp->nr_running++;
@@ -2487,9 +2463,14 @@ static void fbg_flush_task_hook(void *unused, struct task_struct *tsk)
 	if (IS_ERR_OR_NULL(ots))
 		return;
 
-	lock = task_get_frame_group_lock(ots);
+	/* Wait for someone who has not seen PF_EXITING when adding the task */
+	local_irq_save(flags);
+	fbg_list_entry_unlock(fbg_list_entry_lock(tsk));
+	local_irq_restore(flags);
 
-	raw_spin_lock_irqsave(lock, flags);
+	if (!task_lock_frame_group(ots, &lock, &flags))
+		return;
+
 	/* game group task also removed here */
 	task_removed = remove_task_from_frame_group(tsk);
 	binder_removed = remove_binder_from_frame_group(tsk);
