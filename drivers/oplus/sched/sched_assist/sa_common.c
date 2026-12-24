@@ -1256,7 +1256,10 @@ void android_vh_build_sched_domains_handler(void *unused, bool has_asym)
 void android_rvh_find_lowest_rq_handler(void *unused,
 			struct task_struct *p, struct cpumask *local_cpu_mask, int ret, int *best_cpu)
 {
+	/* It looks at the current tasks of other CPUs. */
+	rcu_read_lock();
 	adjust_rt_lowest_mask(p, local_cpu_mask, ret, true);
+	rcu_read_unlock();
 
 	if (!ret || !local_cpu_mask)
 		return;
