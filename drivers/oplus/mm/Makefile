@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
+obj-$(CONFIG_OPLUS_MEM_PROC)		+= oplus_mem_proc.o
 obj-$(CONFIG_OPLUS_FEATURE_KSWAPD_OPT)	+= oplus_bsp_kswapd_opt.o
 obj-$(CONFIG_OPLUS_FEATURE_ZRAM_OPT)	+= oplus_bsp_zram_opt.o
 obj-$(CONFIG_PROACTIVE_COMPACT)		+= oplus_bsp_proactive_compact.o

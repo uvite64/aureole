@@ -15,6 +15,8 @@
 #include <linux/swap.h>
 #include <linux/proc_fs.h>
 
+#include "oplus_mem_proc.h"
+
 static int g_direct_swappiness = 60;
 static int g_swappiness = 160;
 
@@ -170,12 +172,8 @@ static const struct proc_ops proc_swappiness_para_ops = {
 
 static int __init create_swappiness_para_proc(void)
 {
-	struct proc_dir_entry *root_dir_entry = proc_mkdir("oplus_mem", NULL);
-
-	para_entry = proc_create((root_dir_entry ?
-				"swappiness_para" : "oplus_mem/swappiness_para"),
-			0666, root_dir_entry, &proc_swappiness_para_ops);
-
+	para_entry = proc_create("swappiness_para", 0666, oplus_mem_proc_dir,
+				 &proc_swappiness_para_ops);
 	if (para_entry) {
 		printk("Register swappiness_para interface passed.\n");
 		return 0;

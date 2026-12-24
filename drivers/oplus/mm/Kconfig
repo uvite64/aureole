@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
+config OPLUS_MEM_PROC
+	tristate
+
 config OPLUS_FEATURE_KSWAPD_OPT
 	tristate "Kswapd tuning for costly allocations"
 	depends on ANDROID_VENDOR_HOOKS && PROC_FS
+	select OPLUS_MEM_PROC
 	help
 	  Large allocations which can fall back to smaller ones should not
 	  wake up kswapd. This driver takes care of that for DMA and kvmalloc
@@ -15,6 +19,7 @@ config OPLUS_FEATURE_KSWAPD_OPT
 config OPLUS_FEATURE_ZRAM_OPT
 	tristate "Separate swappiness for kswapd and direct reclaim"
 	depends on ANDROID_VENDOR_HOOKS && PROC_FS && SWAP
+	select OPLUS_MEM_PROC
 	help
 	  This driver replaces vm.swappiness and the swappiness of the memory
 	  cgroups with two values, 160 for kswapd and 60 for direct reclaim.
@@ -29,6 +34,7 @@ config OPLUS_FEATURE_ZRAM_OPT
 config PROACTIVE_COMPACT
 	tristate "Fragmentation index for proactive compaction"
 	depends on PROC_FS
+	select OPLUS_MEM_PROC
 	help
 	  This adds /proc/oplus_mem/fragmentation_index, which tells userspace
 	  whether the free memory is too fragmented for allocations of a given

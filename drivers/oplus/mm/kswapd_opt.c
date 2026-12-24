@@ -33,6 +33,8 @@
 #include <trace/events/vmscan.h>
 #endif
 
+#include "oplus_mem_proc.h"
+
 #if IS_ENABLED(CONFIG_ALLOC_ORDER_STAT) || IS_ENABLED(CONFIG_ALLOC_ADJUST_FLAGS) || IS_ENABLED(CONFIG_KSWAPD_LOAD_STAT)
 #define KBUF_LEN 10
 static bool is_digit_str(const char *str)
@@ -112,11 +114,8 @@ static const struct proc_ops proc_alloc_adjust_ctrl_ops = {
 
 static void create_alloc_adjust_ctrl_proc(void)
 {
-	struct proc_dir_entry *root_dir_entry = proc_mkdir("oplus_mem", NULL);
-
-	alloc_adjust_ctrl_entry = proc_create(root_dir_entry ?
-			"alloc_adjust_ctrl" : "oplus_mem/alloc_adjust_ctrl",
-			0660, root_dir_entry, &proc_alloc_adjust_ctrl_ops);
+	alloc_adjust_ctrl_entry = proc_create("alloc_adjust_ctrl", 0660,
+			oplus_mem_proc_dir, &proc_alloc_adjust_ctrl_ops);
 
 	if (!alloc_adjust_ctrl_entry)
 		pr_err("kswapd_debug_proc create failed, ENOMEM\n");
@@ -296,8 +295,8 @@ static void unregister_alloc_pages_slowpath(void)
 
 static void create_kswapd_debug_proc(void)
 {
-	kswapd_debug_entry = proc_create("oplus_mem/kswapd_debug",
-			0660, NULL, &proc_kswapd_debug_ops);
+	kswapd_debug_entry = proc_create("kswapd_debug", 0660,
+			oplus_mem_proc_dir, &proc_kswapd_debug_ops);
 
 	if (!kswapd_debug_entry)
 		pr_err("kswapd_debug_proc create failed, ENOMEM\n");
@@ -453,8 +452,8 @@ static const struct proc_ops proc_kswapd_load_stat_ops = {
 
 static void create_kswapd_load_stat_proc(void)
 {
-	kswapd_load_stat_entry = proc_create("oplus_mem/kswapd_load_stat",
-			0660, NULL, &proc_kswapd_load_stat_ops);
+	kswapd_load_stat_entry = proc_create("kswapd_load_stat", 0660,
+			oplus_mem_proc_dir, &proc_kswapd_load_stat_ops);
 
 	if (!kswapd_load_stat_entry)
 		pr_err("kswapd_load_stat_proc create failed, ENOMEM\n");

@@ -11,6 +11,8 @@
 #include <linux/math64.h>
 #include <linux/proc_fs.h>
 
+#include "oplus_mem_proc.h"
+
 #define PARA_BUF_LEN 128
 
 /* Page order with-respect-to which proactive compaction calculates external fragmentation. */
@@ -205,12 +207,8 @@ static const struct proc_ops proc_fragmentation_index_ops = {
 
 static int __init create_fragmentation_index_proc(void)
 {
-	struct proc_dir_entry *root_dir_entry = proc_mkdir("oplus_mem", NULL);
-
-	fragmentation_index_entry = proc_create((root_dir_entry ?
-				"fragmentation_index" : "oplus_mem/fragmentation_index"),
-				0666, root_dir_entry, &proc_fragmentation_index_ops);
-
+	fragmentation_index_entry = proc_create("fragmentation_index", 0666,
+			oplus_mem_proc_dir, &proc_fragmentation_index_ops);
 	if (fragmentation_index_entry) {
 		pr_info("Register fragmentation_index interface passed!\n");
 		return 0;
