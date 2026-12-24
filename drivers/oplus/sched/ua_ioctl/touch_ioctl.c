@@ -71,16 +71,14 @@ static void touchboost_input_disconnect(struct input_handle *handle)
 	kfree(handle);
 }
 
-/* Only match touchpanel */
+/* Only match touchscreens */
 static bool touchboost_input_match(struct input_handler *handler,
 		struct input_dev *dev)
 {
-	const char *dev_match_name = "touchpanel";
-
-	if (strncmp(dev_match_name, dev->name, strlen(dev_match_name)) == 0)
-		return true;
-
-	return false;
+	return test_bit(INPUT_PROP_DIRECT, dev->propbit) &&
+		test_bit(BTN_TOUCH, dev->keybit) &&
+		(test_bit(ABS_MT_POSITION_X, dev->absbit) ||
+		 test_bit(ABS_X, dev->absbit));
 }
 
 static const struct input_device_id touchboost_ids[] = {
