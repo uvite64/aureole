@@ -111,7 +111,7 @@ static ssize_t swappiness_para_write(struct file *file,
 	long val;
 
 	if (len > PARA_BUF_LEN - 1) {
-		pr_err("len %d is too long\n", len);
+		pr_err("len %zu is too long\n", len);
 		return -EINVAL;
 	}
 
@@ -177,10 +177,10 @@ static const struct proc_ops proc_swappiness_para_ops = {
 
 static int __init create_swappiness_para_proc(void)
 {
-	para_entry = proc_create("swappiness_para", 0666, oplus_mem_proc_dir,
+	para_entry = proc_create("swappiness_para", 0644, oplus_mem_proc_dir,
 				 &proc_swappiness_para_ops);
 	if (para_entry) {
-		printk("Register swappiness_para interface passed.\n");
+		pr_info("Register swappiness_para interface passed.\n");
 		return 0;
 	}
 
