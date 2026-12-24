@@ -147,7 +147,8 @@ static long ofb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 
 	switch (cmd) {
 	case CMD_ID_SET_FPS:
-		if (data.vsyncNs <= 0)
+		/* Between 1 and 1000 frames per second */
+		if (data.vsyncNs < NSEC_PER_MSEC || data.vsyncNs > NSEC_PER_SEC)
 			return -EINVAL;
 		crtl_update_refresh_rate(data.pid, data.tid, (unsigned int)data.vsyncNs);
 		break;
