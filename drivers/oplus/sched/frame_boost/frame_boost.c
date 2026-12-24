@@ -60,13 +60,8 @@ static int __init oplus_frame_boost_init(void)
 
 	ofb_debug("oplus_bsp_frame_boost.ko init succeed!!\n");
 
-#ifdef CONFIG_ARCH_MEDIATEK
 	stune_boost[BOOST_SF_FREQ_GPU] = 60;
 	stune_boost[BOOST_SF_MIGR_GPU] = 60;
-#else
-	stune_boost[BOOST_SF_FREQ_GPU] = 30;
-	stune_boost[BOOST_SF_MIGR_GPU] = 30;
-#endif /* CONFIG_ARCH_MEDIATEK */
 
 out:
 	return ret;

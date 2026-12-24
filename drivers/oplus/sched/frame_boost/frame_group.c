@@ -21,9 +21,6 @@
 #include "frame_boost.h"
 #include "cluster_boost.h"
 #include "frame_debug.h"
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_VT_CAP)
-#include "../eas_opt/oplus_cap.h"
-#endif
 
 #define NONE_FRAME_TASK      (0)
 #define STATIC_FRAME_TASK    (1 << 0)
@@ -1344,11 +1341,7 @@ static struct oplus_sched_cluster *best_cluster(struct frame_group *grp)
 
 	for_each_sched_cluster(cluster) {
 		cpu = cpumask_first(&cluster->cpus);
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_VT_CAP)
-		cap = real_cpu_cap[cpu];
-#else
 		cap = capacity_orig_of(cpu);
-#endif
 		/* We sort cluster list by using arch_scale_cpu_capacity() when
 		 * build_clusters(). But here we consider freqlimit case and use
 		 * capacity_orig_of() to find the max cluster
@@ -1440,11 +1433,7 @@ static unsigned long update_freq_policy_util(struct frame_group *grp, u64 wallcl
 		}
 	}
 
-#ifdef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
-	if (curr_putil < (vutil >> 1))
-#else
 	if (timeline > check_timeline && curr_putil < (vutil >> 1))
-#endif
 		use_vutil = false;
 
 	/* For rt_uinon_group, vutil is useless */
@@ -1525,9 +1514,6 @@ static bool valid_freq_querys(const struct cpumask *query_cpus, struct frame_gro
 {
 	int count = 0;
 	struct task_struct *p = NULL;
-#if (0)
-	cpumask_t grp_cpus = CPU_MASK_NONE;
-#endif
 	cpumask_t on_cpus = CPU_MASK_NONE;
 	struct rq *rq;
 	struct oplus_task_struct *ots = NULL;
@@ -1542,14 +1528,6 @@ static bool valid_freq_querys(const struct cpumask *query_cpus, struct frame_gro
 	if ((now - grp->last_util_update_time) >= (2 * grp->window_size))
 		return false;
 
-#if (0)
-	cpumask_copy(&grp_cpus, &grp->preferred_cluster->cpus);
-	if (grp->available_cluster)
-		cpumask_or(&grp_cpus, &grp_cpus, &grp->available_cluster->cpus);
-
-	if (!cpumask_intersects(query_cpus, &grp_cpus))
-		return false;
-#endif
 
 	/* Make sure our group task is running on query_cpus now,
 	 * otherwise we don't need to update freq.
@@ -2188,85 +2166,9 @@ static bool group_task_fits_cluster_cpus(struct task_struct *tsk,
 
 	return true;
 }
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_VT_CAP)
-#ifdef CONFIG_HAVE_SCHED_AVG_IRQ
-static inline unsigned long real_cpu_util_irq(struct rq *rq)
-{
-	return rq->avg_irq.util_avg;
-}
-
-	static inline
-unsigned long real_scale_irq_capacity(unsigned long util, unsigned long irq, unsigned long max)
-{
-	util *= (max - irq);
-	util /= max;
-
-	return util;
-}
-#else
-static inline unsigned long real_cpu_util_irq(struct rq *rq)
-{
-	return 0;
-}
-
-	static inline
-unsigned long real_scale_irq_capacity(unsigned long util, unsigned long irq, unsigned long max)
-{
-	return util;
-}
-#endif
-
-#ifdef CONFIG_SCHED_THERMAL_PRESSURE
-static inline u64 real_thermal_load_avg(struct rq *rq)
-{
-		return READ_ONCE(rq->avg_thermal.load_avg);
-}
-#else
-static inline u64 real_thermal_load_avg(struct rq *rq)
-{
-		return 0;
-}
-#endif
-static unsigned long real_scale_rt_capacity(int cpu)
-{
-	struct rq *rq = cpu_rq(cpu);
-	unsigned long max = arch_scale_cpu_capacity(cpu);
-	unsigned long used, free;
-	unsigned long irq;
-
-	irq = real_cpu_util_irq(rq);
-
-	if (unlikely(irq >= max))
-		return 1;
-
-	/*
-	 * avg_rt.util_avg and avg_dl.util_avg track binary signals
-	 * (running and not running) with weights 0 and 1024 respectively.
-	 * avg_thermal.load_avg tracks thermal pressure and the weighted
-	 * average uses the actual delta max capacity(load).
-	 */
-	used = READ_ONCE(rq->avg_rt.util_avg);
-	used += READ_ONCE(rq->avg_dl.util_avg);
-	used += real_thermal_load_avg(rq);
-
-	if (unlikely(used >= max))
-		return 1;
-
-	free = max - used;
-
-	return real_scale_irq_capacity(free, irq, max);
-}
-#endif
 inline unsigned long capacity_of(int cpu)
 {
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_VT_CAP)
-	if (eas_opt_enable && !force_apply_ocap_enable)
-		return real_scale_rt_capacity(cpu);
-	else
-		return cpu_rq(cpu)->cpu_capacity;
-#else
 	return cpu_rq(cpu)->cpu_capacity;
-#endif
 }
 
 #define lsub_positive(_ptr, _val) do {				\
@@ -2373,11 +2275,7 @@ unsigned long cpu_util_without(int cpu, struct task_struct *p)
 	 * clamp to the maximum CPU capacity to ensure consistency with
 	 * the cpu_util call.
 	 */
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_VT_CAP)
-	return min_t(unsigned long, util, real_cpu_cap[cpu]);
-#else
 	return min_t(unsigned long, util, capacity_orig_of(cpu));
-#endif
 }
 
 static bool task_is_rt(struct task_struct *task)
@@ -2534,14 +2432,8 @@ bool fbg_need_up_migration(struct task_struct *p, struct rq *rq)
 	cluster = grp->preferred_cluster;
 	raw_spin_unlock_irqrestore(&def_fbg_lock, flags);
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_VT_CAP)
-	cpu_capacity = real_cpu_cap[cpu_of(rq)];
-	return group_task_fits_cluster_cpus(p, cluster) &&
-			(cpu_capacity < real_cpu_cap[cpumask_first(&cluster->cpus)]);
-#else
 	return group_task_fits_cluster_cpus(p, cluster) &&
 		(cpu_capacity < capacity_orig_of(cpumask_first(&cluster->cpus)));
-#endif
 }
 EXPORT_SYMBOL_GPL(fbg_need_up_migration);
 
@@ -2578,11 +2470,7 @@ bool fbg_skip_migration(struct task_struct *tsk, int src_cpu, int dst_cpu)
 	if (!group_task_fits_cluster_cpus(tsk, cluster))
 		return false;
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_VT_CAP)
-	return real_cpu_cap[dst_cpu] < real_cpu_cap[cpumask_first(&cluster->cpus)];
-#else
 	return capacity_orig_of(dst_cpu) < capacity_orig_of(cpumask_first(&cluster->cpus));
-#endif
 }
 EXPORT_SYMBOL_GPL(fbg_skip_migration);
 
@@ -2618,20 +2506,12 @@ bool fbg_rt_task_fits_capacity(struct task_struct *tsk, int cpu)
 	raw_util = grp->policy_util;
 	grp_util = raw_util + schedtune_grp_margin(raw_util, stune_boost[BOOST_SF_IN_GPU] ? stune_boost[BOOST_SF_MIGR_GPU] : stune_boost[BOOST_SF_FREQ_NONGPU]);
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_VT_CAP)
-	fits = real_cpu_cap[cpu] >= grp_util;
-#else
 	fits = capacity_orig_of(cpu) >= grp_util;
-#endif
 
 	if (unlikely(sysctl_frame_boost_debug))
 		trace_printk("comm=%-12s pid=%d tgid=%d cpu=%d grp_util=%llu raw_util=%lu cpu_cap=%lu fits=%d\n",
 			tsk->comm, tsk->pid, tsk->tgid, cpu, grp_util, raw_util,
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_VT_CAP)
-			real_cpu_cap[cpu], fits);
-#else
 			capacity_orig_of(cpu), fits);
-#endif
 
 	return fits;
 }
