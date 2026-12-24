@@ -8,7 +8,7 @@
 #include <linux/sysctl.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
-#include <../fs/proc/internal.h>
+#include "../../../../fs/proc/internal.h"
 #include <linux/input.h>
 #include <linux/slab.h>
 

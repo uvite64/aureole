@@ -8,11 +8,11 @@
 #include <linux/sysctl.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
-#include <../fs/proc/internal.h>
+#include "../../../../fs/proc/internal.h"
 
-#include <../sched/sched_assist/sa_common.h>
-#include <../sched/frame_boost/frame_boost.h>
-#include <../sched/frame_boost/frame_info.h>
+#include "../sched_assist/sa_common.h"
+#include "../frame_boost/frame_boost.h"
+#include "../frame_boost/frame_info.h"
 
 #include "frame_ioctl.h"
 #include "ua_ioctl_common.h"

@@ -10,9 +10,9 @@
 #include <linux/sysctl.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
-#include <../fs/proc/internal.h>
+#include "../../../../fs/proc/internal.h"
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
-#include <../sched/frame_boost/frame_boost.h>
+#include "../frame_boost/frame_boost.h"
 #endif
 
 #include "frame_ioctl.h"

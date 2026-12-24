@@ -50,3 +50,18 @@ config OPLUS_CPU_AUDIO_PERF
 	help
 	  Handles the threads of an app which uses the low latency audio path
 	  as ux tasks when they are close to their deadline.
+
+config UA_KERNEL_CPU_IOCTL
+	tristate "Userspace interface of the frame groups"
+	depends on INPUT=y && PROC_FS
+	depends on OPLUS_FEATURE_FRAME_BOOST || OPLUS_FEATURE_FRAME_BOOST=n
+	depends on m
+	help
+	  Adds the files in /proc/oplus_frame_boost, /proc/oplus_cpu and
+	  /proc/oplus_touch_boost. The performance daemons and the graphics
+	  stack of ColorOS, OxygenOS and realme UI use them to set up the
+	  frame groups, to report the start and end of each frame, and to
+	  find out if the screen is being touched.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called ua_cpu_ioctl.
