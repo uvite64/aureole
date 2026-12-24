@@ -576,6 +576,11 @@ static long proc_ux_task_compat_ioctl(struct file *file, unsigned int cmd, unsig
 {
 	return proc_ux_task_ioctl(file, cmd, (unsigned long)(compat_ptr(arg)));
 }
+
+static long proc_ux_task_app_compat_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+{
+	return proc_ux_task_app_ioctl(file, cmd, (unsigned long)(compat_ptr(arg)));
+}
 #endif
 
 static const struct proc_ops proc_debug_enabled_fops = {
@@ -947,7 +952,7 @@ static const struct proc_ops proc_ux_task_app_fops = {
 	.proc_lseek		= NULL,
 	.proc_ioctl		= proc_ux_task_app_ioctl,
 #ifdef CONFIG_COMPAT
-	.proc_compat_ioctl	= proc_ux_task_compat_ioctl,
+	.proc_compat_ioctl	= proc_ux_task_app_compat_ioctl,
 #endif
 };
 
