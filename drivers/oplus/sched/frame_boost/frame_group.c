@@ -1439,7 +1439,6 @@ EXPORT_SYMBOL_GPL(check_putil_over_thresh);
 
 static bool valid_freq_querys(const struct cpumask *query_cpus, struct frame_group *grp)
 {
-	int count = 0;
 	struct task_struct *p = NULL;
 	cpumask_t on_cpus = CPU_MASK_NONE;
 	struct rq *rq;
@@ -1466,9 +1465,6 @@ static bool valid_freq_querys(const struct cpumask *query_cpus, struct frame_gro
 		rq = cpu_rq(cpu);
 		if (task_running(rq, p))
 			cpumask_set_cpu(task_cpu(p), &on_cpus);
-
-		/* detect infinite loop */
-		BUG_ON(++count > 1000);
 	}
 
 	return cpumask_intersects(&on_cpus, query_cpus);
