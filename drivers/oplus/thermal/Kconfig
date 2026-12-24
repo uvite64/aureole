@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config HORAE_THERMAL_SHELL
+	tristate "Horae shell temperature driver"
+	depends on THERMAL && OF && PROC_FS
+	help
+	  This driver takes the estimated temperature of the front, frame and
+	  back of the housing from a userspace daemon, and provides them as
+	  thermal zones.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called horae_shell_temp.
