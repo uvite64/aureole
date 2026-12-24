@@ -787,7 +787,8 @@ ssize_t hybridswap_stat_snap_show(struct device *dev,
 	size += scnprintf(buf + size, PAGE_SIZE - size, "%-32s %12llu\n",
 			  "fault_cnt:", atomic64_read(&stat->fault_cnt));
 	size += scnprintf(buf + size, PAGE_SIZE - size, "%-32s %12llu\n",
-			  "fault_cnt:", atomic64_read(&stat->hybridswap_fault_cnt));
+			  "hybridswap_fault_cnt:",
+			  atomic64_read(&stat->hybridswap_fault_cnt));
 	size += scnprintf(buf + size, PAGE_SIZE - size, "%-32s %12llu KB\n",
 			  "reout_pages:", atomic64_read(&stat->reout_pages) * PAGE_SIZE / SZ_1K);
 	size += scnprintf(buf + size, PAGE_SIZE - size, "%-32s %12llu KB\n",
