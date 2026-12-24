@@ -56,6 +56,30 @@ enum {
 	OPT_STR_MAX = 3,
 };
 
+static struct task_struct *get_task_by_pid(pid_t pid)
+{
+	struct task_struct *task;
+
+	rcu_read_lock();
+	task = find_task_by_vpid(pid);
+	if (task)
+		get_task_struct(task);
+	rcu_read_unlock();
+
+	return task;
+}
+
+/*
+ * The files are open for everyone, apps use them for their own threads. Only
+ * the system may change the tasks of other processes.
+ */
+static bool may_change_task(struct task_struct *task)
+{
+	uid_t uid = current_uid().val % PER_USER_RANGE;
+
+	return uid < FIRST_APPLICATION_UID || task->tgid == current->tgid;
+}
+
 static ssize_t proc_debug_enabled_write(struct file *file, const char __user *buf,
 		size_t count, loff_t *ppos)
 {
@@ -235,16 +259,15 @@ static ssize_t proc_ux_task_write(struct file *file, const char __user *buf,
 		struct task_struct *ux_task = NULL;
 
 		if (pid > 0 && pid <= PID_MAX_DEFAULT) {
-			rcu_read_lock();
-			ux_task = find_task_by_vpid(pid);
-			if (ux_task)
-				get_task_struct(ux_task);
-			rcu_read_unlock();
-
+			ux_task = get_task_by_pid(pid);
 			if (ux_task) {
 				if (im_mali(ux_task->comm)) {
 					put_task_struct(ux_task);
 					return -EFAULT;
+				}
+				if (!may_change_task(ux_task)) {
+					put_task_struct(ux_task);
+					return -EPERM;
 				}
 				ux_orig = oplus_get_ux_state(ux_task);
 
@@ -290,12 +313,7 @@ static ssize_t proc_ux_task_read(struct file *file, char __user *buf,
 	size_t len;
 	struct task_struct *task;
 
-	rcu_read_lock();
-	task = find_task_by_vpid(global_ux_task_pid);
-	if (task)
-		get_task_struct(task);
-	rcu_read_unlock();
-
+	task = get_task_by_pid(global_ux_task_pid);
 	if (task) {
 		struct oplus_task_struct *ots;
 		ots = get_oplus_task_struct(task);
@@ -594,19 +612,6 @@ static int im_flag_set_handle(struct task_struct *task, int im_flag)
 	return 0;
 }
 
-static struct task_struct *get_task_by_pid(pid_t pid)
-{
-	struct task_struct *task;
-
-	rcu_read_lock();
-	task = find_task_by_vpid(pid);
-	if (task)
-		get_task_struct(task);
-	rcu_read_unlock();
-
-	return task;
-}
-
 bool is_kthread(struct task_struct *tsk)
 {
 	return !!(tsk->flags & PF_KTHREAD);
@@ -669,7 +674,9 @@ static ssize_t proc_im_flag_write(struct file *file, const char __user *buf,
 		if (pid > 0 && pid <= PID_MAX_DEFAULT) {
 			task = get_task_by_pid(pid);
 			if (task) {
-				if (!is_kthread(task))
+				if (!may_change_task(task))
+					err = -EPERM;
+				else if (!is_kthread(task))
 					im_flag_set_handle(task, im_flag);
 				put_task_struct(task);
 			}
@@ -677,7 +684,7 @@ static ssize_t proc_im_flag_write(struct file *file, const char __user *buf,
 	}
 
 	mutex_unlock(&sa_im_mutex);
-	return count;
+	return err ? err : count;
 }
 
 static ssize_t proc_im_flag_read(struct file *file, char __user *buf,
