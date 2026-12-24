@@ -3797,10 +3797,6 @@ struct mem_cgroup *hybridswap_zram_get_memcg(struct zram *zram, u32 index)
 	return zram_get_memcg(zram, index);
 }
 
-#define HYBRIDSWAP_KEY_INDEX 0
-#define HYBRIDSWAP_KEY_SIZE 64
-#define HYBRIDSWAP_KEY_INDEX_SHIFT 3
-
 #define HYBRIDSWAP_MAX_INFILGHT_NUM 256
 
 #define HYBRIDSWAP_SECTOR_SHIFT 9
@@ -3827,10 +3823,6 @@ struct hybridswap_segment {
 	u32 bio_result;
 };
 
-static u8 hybridswap_io_key[HYBRIDSWAP_KEY_SIZE];
-#ifdef CONFIG_SCSI_UFS_ENHANCED_INLINE_CRYPTO_V3
-static u8 hybridswap_io_metadata[METADATA_BYTE_IN_KDF];
-#endif
 static struct workqueue_struct *hybridswap_proc_read_workqueue;
 static struct workqueue_struct *hybridswap_proc_write_workqueue;
 bool hybridswap_schedule_init_flag;
@@ -3851,14 +3843,6 @@ static void hybridswap_stat_io_bytes(struct hybridswap_io_req *req)
 		atomic64_add(req->page_cnt * PAGE_SIZE, &stat->batchout_bytes);
 		atomic64_inc(&stat->batchout_cnt);
 	}
-}
-
-static void hybridswap_key_init(void)
-{
-	get_random_bytes(hybridswap_io_key, HYBRIDSWAP_KEY_SIZE);
-#ifdef CONFIG_SCSI_UFS_ENHANCED_INLINE_CRYPTO_V3
-	get_random_bytes(hybridswap_io_metadata, METADATA_BYTE_IN_KDF);
-#endif
 }
 
 static void hybridswap_io_req_release(struct kref *ref)
@@ -4407,8 +4391,6 @@ int hybridswap_schedule_init(void)
 
 		return -EFAULT;
 	}
-
-	hybridswap_key_init();
 
 	hybridswap_schedule_init_flag = true;
 
