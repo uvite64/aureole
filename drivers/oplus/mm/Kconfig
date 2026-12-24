@@ -25,3 +25,14 @@ config OPLUS_FEATURE_ZRAM_OPT
 
 	  To compile this driver as a module, choose M here: the module
 	  will be called oplus_bsp_zram_opt.
+
+config PROACTIVE_COMPACT
+	tristate "Fragmentation index for proactive compaction"
+	depends on PROC_FS
+	help
+	  This adds /proc/oplus_mem/fragmentation_index, which tells userspace
+	  whether the free memory is too fragmented for allocations of a given
+	  order, and thus whether it is time to compact it.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called oplus_bsp_proactive_compact.
