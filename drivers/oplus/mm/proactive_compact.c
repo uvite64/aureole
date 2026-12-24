@@ -211,9 +211,12 @@ static const struct proc_ops proc_fragmentation_index_ops = {
 
 static int __init create_fragmentation_index_proc(void)
 {
-	fragmentation_index_entry = proc_create("fragmentation_index", 0644,
+	fragmentation_index_entry = proc_create("fragmentation_index", 0664,
 			oplus_mem_proc_dir, &proc_fragmentation_index_ops);
 	if (fragmentation_index_entry) {
+		/* the system user of Android */
+		proc_set_user(fragmentation_index_entry, GLOBAL_ROOT_UID,
+			      KGIDT_INIT(1000));
 		pr_info("Register fragmentation_index interface passed!\n");
 		return 0;
 	}
