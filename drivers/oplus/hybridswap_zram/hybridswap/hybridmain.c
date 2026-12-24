@@ -268,10 +268,8 @@ void memcg_app_score_update(struct mem_cgroup *target)
 static void mem_cgroup_css_online_hook(void *data,
 		struct cgroup_subsys_state *css, struct mem_cgroup *memcg)
 {
-	if (memcg->android_oem_data1) {
+	if (memcg->android_oem_data1)
 		memcg_app_score_update(memcg);
-		css_get(css);
-	}
 }
 
 static void mem_cgroup_css_offline_hook(void *data,
@@ -283,7 +281,6 @@ static void mem_cgroup_css_offline_hook(void *data,
 		spin_lock_irqsave(&score_list_lock, flags);
 		list_del_init(&MEMCGRP_ITEM(memcg, score_node));
 		spin_unlock_irqrestore(&score_list_lock, flags);
-		css_put(css);
 	}
 }
 
