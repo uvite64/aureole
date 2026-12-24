@@ -226,8 +226,6 @@ static int __init horae_shell_init(void)
 		return -EINVAL;
 	}
 
-	spin_lock_init(&horae_lock);
-
 	ret = platform_driver_register(&horae_shell_platdrv);
 	if (ret)
 		proc_remove(shell_proc_entry);
