@@ -820,6 +820,8 @@ patternProperties:
     description: OpenCores.org
   "^openrisc,.*":
     description: OpenRISC.io
+  "^oplus,.*":
+    description: OPLUS
   "^option,.*":
     description: Option NV
   "^oranth,.*":
