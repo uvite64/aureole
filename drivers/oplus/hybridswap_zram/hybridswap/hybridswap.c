@@ -3688,8 +3688,10 @@ void hybridswap_extent_objs_del(struct zram *zram, u32 index)
 		return;
 
 	atomic64_inc(&stat->notify_free);
-	if (mcg)
+	if (mcg) {
 		atomic64_inc(&MEMCGRP_ITEM(mcg, hybridswap_ext_notify_free));
+		atomic_dec(&MEMCGRP_ITEM(mcg, hybridswap_extcnt));
+	}
 	log_dbg("free ext_id = %d\n", ext_id);
 	hybridswap_free_extent(zram->hs_swap, ext_id);
 }
