@@ -19,7 +19,6 @@
 #include <linux/idr.h>
 #include <linux/spinlock.h>
 #include <linux/seq_file.h>
-#include <linux/version.h>
 
 enum {
 	SHELL_FRONT = 0,
@@ -37,10 +36,11 @@ struct horae_shell_temp {
 	int shell_id;
 };
 
-static struct of_device_id horae_shell_of_match[] = {
+static const struct of_device_id horae_shell_of_match[] = {
 	{ .compatible = "oplus,shell-temp" },
 	{},
 };
+MODULE_DEVICE_TABLE(of, horae_shell_of_match);
 
 static int horae_get_shell_temp(struct thermal_zone_device *tz,
 					int *temp)
@@ -55,7 +55,7 @@ static int horae_get_shell_temp(struct thermal_zone_device *tz,
 	return 0;
 }
 
-struct thermal_zone_device_ops shell_thermal_zone_ops = {
+static struct thermal_zone_device_ops shell_thermal_zone_ops = {
 	.get_temp = horae_get_shell_temp,
 };
 
@@ -125,7 +125,6 @@ static int horae_shell_remove(struct platform_device *pdev)
 static struct platform_driver horae_shell_platdrv = {
 	.driver = {
 		.name		= "horae-shell-temp",
-		.owner		= THIS_MODULE,
 		.of_match_table = horae_shell_of_match,
 	},
 	.probe	= horae_shell_probe,
@@ -140,7 +139,6 @@ static ssize_t proc_shell_write(struct file *filp, const char __user *buf,
 	unsigned int index;
 	char tmp[BUF_LEN + 1];
 	unsigned long flags;
-
 
 	if (count == 0)
 		return 0;
@@ -193,26 +191,15 @@ static int proc_shell_show(struct seq_file *m, void *v)
 
 static int proc_shell_open(struct inode *inode, struct file *file)
 {
-
 	return single_open(file, proc_shell_show, NULL);
 }
 
-
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
 static const struct proc_ops proc_shell_fops = {
 	.proc_open = proc_shell_open,
 	.proc_write = proc_shell_write,
 	.proc_read = seq_read,
 	.proc_release = single_release,
 };
-#else
-static const struct file_operations proc_shell_fops = {
-	.open = proc_shell_open,
-	.write = proc_shell_write,
-	.read = seq_read,
-	.release = single_release,
-};
-#endif
 
 static struct proc_dir_entry *shell_proc_entry;
 
@@ -239,7 +226,7 @@ static void __exit horae_shell_exit(void)
 	proc_remove(shell_proc_entry);
 }
 
-
 module_init(horae_shell_init);
 module_exit(horae_shell_exit);
+MODULE_DESCRIPTION("Horae shell temperature driver");
 MODULE_LICENSE("GPL v2");
