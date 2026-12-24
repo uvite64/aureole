@@ -8,6 +8,7 @@
 #include <linux/kernel.h>
 #include <linux/device.h>
 #include <linux/sched/task.h>
+#include <linux/sched/task_stack.h>
 #include <linux/delay.h>
 #include <linux/spinlock.h>
 #include <linux/memcontrol.h>
@@ -238,7 +239,10 @@ static void perf_init_monitor(struct hybridswap_record_stage *record,
 
 	record->task = current;
 	get_task_struct(record->task);
-	timer_setup(&record->lat_monitor, perf_warning, 0);
+	if (object_is_on_stack(record))
+		timer_setup_on_stack(&record->lat_monitor, perf_warning, 0);
+	else
+		timer_setup(&record->lat_monitor, perf_warning, 0);
 	mod_timer(&record->lat_monitor,
 		  jiffies + msecs_to_jiffies(record->warning_threshold));
 }
@@ -249,6 +253,8 @@ static void hybridswap_perf_stop_monitor(struct hybridswap_record_stage *record)
 		return;
 
 	del_timer_sync(&record->lat_monitor);
+	if (object_is_on_stack(record))
+		destroy_timer_on_stack(&record->lat_monitor);
 	put_task_struct(record->task);
 }
 
