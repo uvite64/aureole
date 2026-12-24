@@ -2712,11 +2712,24 @@ static struct lruvec *get_lruvec(struct mem_cgroup *memcg, int nid)
 static int get_swappiness(struct lruvec *lruvec, struct scan_control *sc)
 {
 	struct mem_cgroup *memcg = lruvec_memcg(lruvec);
+	enum scan_balance scan_balance = SCAN_FRACT;
+	int swappiness;
 
 	if (mem_cgroup_get_nr_swap_pages(memcg) <= 0)
 		return 0;
 
-	return mem_cgroup_swappiness(memcg);
+	swappiness = mem_cgroup_swappiness(memcg);
+
+	/* the same hooks as in get_scan_count() */
+	trace_android_vh_tune_swappiness(&swappiness);
+	trace_android_vh_tune_scan_type((char *)(&scan_balance));
+
+	if (scan_balance == SCAN_ANON)
+		return 200;
+	if (scan_balance == SCAN_FILE)
+		return 0;
+
+	return clamp(swappiness, 0, 200);
 }
 
 static int get_nr_gens(struct lruvec *lruvec, int type)
