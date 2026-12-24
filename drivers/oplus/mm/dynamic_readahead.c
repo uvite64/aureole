@@ -82,6 +82,8 @@ static int __init dynamic_readahead_init(void)
 	ret = register_trace_android_vh_ra_tuning_max_page(adjust_readahead, NULL);
 	if (ret != 0) {
 		pr_err("register_trace_android_vh_ra_tuning_max_page failed! ret=%d\n", ret);
+		unregister_trace_android_vh_tune_mmap_readaround(adjust_readaround, NULL);
+		tracepoint_synchronize_unregister();
 		goto out;
 	}
 
@@ -94,6 +96,7 @@ static void __exit dynamic_readahead_exit(void)
 {
 	unregister_trace_android_vh_ra_tuning_max_page(adjust_readahead, NULL);
 	unregister_trace_android_vh_tune_mmap_readaround(adjust_readaround, NULL);
+	tracepoint_synchronize_unregister();
 	pr_info("dynamic_readahead_exit succeed!\n");
 }
 
