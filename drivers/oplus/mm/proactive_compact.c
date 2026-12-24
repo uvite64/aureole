@@ -144,7 +144,7 @@ static ssize_t fragmentation_index_write(struct file *file,
 	unsigned long val;
 
 	if ((len > PARA_BUF_LEN - 1) || (len == 0)) {
-		pr_err("len %d is invalid\n", len);
+		pr_err("len %zu is invalid\n", len);
 		return -EINVAL;
 	}
 
@@ -211,7 +211,7 @@ static const struct proc_ops proc_fragmentation_index_ops = {
 
 static int __init create_fragmentation_index_proc(void)
 {
-	fragmentation_index_entry = proc_create("fragmentation_index", 0666,
+	fragmentation_index_entry = proc_create("fragmentation_index", 0644,
 			oplus_mem_proc_dir, &proc_fragmentation_index_ops);
 	if (fragmentation_index_entry) {
 		pr_info("Register fragmentation_index interface passed!\n");
