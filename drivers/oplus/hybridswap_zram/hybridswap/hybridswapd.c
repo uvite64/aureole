@@ -480,6 +480,9 @@ static void swapd_memcgs_param_parse(int level_num)
 					atomic64_read(&hybs->app_score) <= zswap_param[i].max_score)
 				break;
 		}
+		if (i == level_num)
+			continue;
+
 		atomic_set(&hybs->ub_mem2zram_ratio, zswap_param[i].ub_mem2zram_ratio);
 		atomic_set(&hybs->ub_zram2ufs_ratio, zswap_param[i].ub_zram2ufs_ratio);
 		atomic_set(&hybs->refault_threshold, zswap_param[i].refault_threshold);
