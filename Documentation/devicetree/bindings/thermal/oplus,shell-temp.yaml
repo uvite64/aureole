@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/thermal/oplus,shell-temp.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: OPLUS shell temperature
+
+maintainers:
+  - uvite64 <uvite64@proton.me>
+
+description: |
+  The temperature of the housing of a phone, as estimated by a userspace daemon
+  from the other sensors of the device. The daemon writes it to /proc/shell-temp,
+  as "<index> <temperature in millicelsius>".
+
+  Each node becomes a thermal zone with the name of the node, which can have up
+  to 19 characters. The index is given out in the order of the nodes: 0 is the
+  front, 1 is the frame and 2 is the back. There can't be more than three nodes.
+
+properties:
+  compatible:
+    const: oplus,shell-temp
+
+required:
+  - compatible
+
+additionalProperties: false
+
+examples:
+  - |
+    shell_front {
+        compatible = "oplus,shell-temp";
+    };
+
+    shell_frame {
+        compatible = "oplus,shell-temp";
+    };
+
+    shell_back {
+        compatible = "oplus,shell-temp";
+    };
