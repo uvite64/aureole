@@ -2350,6 +2350,12 @@ int hybridswap_bind(struct zram *zram, const char *file_name)
 	}
 
 	nr_pages = (unsigned long)i_size_read(inode) >> PAGE_SHIFT;
+	if (!nr_pages || !IS_ALIGNED(nr_pages, EXTENT_PG_CNT)) {
+		log_err("%s has a bad size of %lu pages\n", file_name, nr_pages);
+		err = -EINVAL;
+		goto out;
+	}
+
 	err = set_blocksize(bdev, PAGE_SIZE);
 	if (unlikely(err)) {
 		hybp(HS_LOG_ERR,
