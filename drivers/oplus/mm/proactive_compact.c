@@ -159,11 +159,15 @@ static ssize_t fragmentation_index_write(struct file *file,
 	}
 
 	if (!debug_get_val(str, "compaction_hpage_order=", &val)) {
+		if (val >= MAX_ORDER)
+			return -EINVAL;
 		g_compaction_hpage_order = val;
 		return len;
 	}
 
 	if (!debug_get_val(str, "compaction_proactiveness=", &val)) {
+		if (val > 100)
+			return -EINVAL;
 		g_compaction_proactiveness = val;
 		return len;
 	}
@@ -247,7 +251,45 @@ static void __exit proactive_compact_exit(void)
 module_init(proactive_compact_init);
 module_exit(proactive_compact_exit);
 
-module_param_named(compaction_hpage_order, g_compaction_hpage_order, uint, S_IRUGO | S_IWUSR);
-module_param_named(compaction_proactiveness, g_compaction_proactiveness, uint, S_IRUGO | S_IWUSR);
+static int limited_param_set(const char *val, const struct kernel_param *kp,
+			     unsigned int max)
+{
+	unsigned int num;
+	int ret;
+
+	ret = kstrtouint(val, 0, &num);
+	if (ret)
+		return ret;
+	if (num > max)
+		return -EINVAL;
+
+	return param_set_uint(val, kp);
+}
+
+static int order_param_set(const char *val, const struct kernel_param *kp)
+{
+	return limited_param_set(val, kp, MAX_ORDER - 1);
+}
+
+static int proactiveness_param_set(const char *val,
+				   const struct kernel_param *kp)
+{
+	return limited_param_set(val, kp, 100);
+}
+
+static const struct kernel_param_ops order_param_ops = {
+	.set = order_param_set,
+	.get = param_get_uint,
+};
+
+static const struct kernel_param_ops proactiveness_param_ops = {
+	.set = proactiveness_param_set,
+	.get = param_get_uint,
+};
+
+module_param_cb(compaction_hpage_order, &order_param_ops,
+		&g_compaction_hpage_order, 0644);
+module_param_cb(compaction_proactiveness, &proactiveness_param_ops,
+		&g_compaction_proactiveness, 0644);
 
 MODULE_LICENSE("GPL v2");
