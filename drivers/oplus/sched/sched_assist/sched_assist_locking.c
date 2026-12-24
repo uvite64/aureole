@@ -189,7 +189,8 @@ void dequeue_locking_thread(struct rq *rq, struct task_struct *p)
 			}
 		}
 		/* Task p is not in this rq? */
-		pr_err("Can not find real rq, p->cpu=%d curr_rq=%d smpcpu=%d\n", task_cpu(p), cpu_of(rq), smp_processor_id());
+		printk_deferred(KERN_ERR pr_fmt("Can not find real rq, p->cpu=%d curr_rq=%d smpcpu=%d\n"),
+				task_cpu(p), cpu_of(rq), smp_processor_id());
 	}
 done:
 	spin_unlock_irqrestore(orq->locking_list_lock, irqflag);
