@@ -2474,6 +2474,8 @@ static bool hybridswap_global_setting_init(struct zram *zram)
 
 void hybridswap_global_setting_deinit(void)
 {
+	del_timer_sync(&global_settings.lpc_timer);
+	cancel_work_sync(&global_settings.lpc_work);
 	destroy_workqueue(global_settings.reclaim_wq);
 	hybridswap_free(global_settings.stat);
 	global_settings.stat = NULL;
