@@ -1713,7 +1713,7 @@ EXPORT_SYMBOL_GPL(inputmethod_update_cpufreq);
 void inputmethod_set_boost_start(void)
 {
 	struct frame_group *grp = &inputmethod_frame_boost_group;
-	struct task_struct *ui;
+	struct task_struct *ui = NULL;
 	unsigned long flags;
 	u64 wallclock = fbg_ktime_get_ns();
 
@@ -1724,14 +1724,12 @@ void inputmethod_set_boost_start(void)
 	grp->policy_util = grp->curr_util;
 	grp->last_util_update_time = wallclock;
 
-unlock:
-	raw_spin_unlock_irqrestore(&inputmethod_fbg_lock, flags);
-
-	rcu_read_lock();
-	ui = rcu_dereference(grp->ui);
+	ui = grp->ui;
 	if (ui)
 		get_task_struct(ui);
-	rcu_read_unlock();
+
+unlock:
+	raw_spin_unlock_irqrestore(&inputmethod_fbg_lock, flags);
 
 	if (ui) {
 		inputmethod_update_cpufreq(ui);
