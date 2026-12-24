@@ -7,8 +7,8 @@
 #include <linux/seq_file.h>
 #include <linux/sched/cpufreq.h>
 #include <linux/syscore_ops.h>
-#include <drivers/android/binder_internal.h>
-#include <kernel/sched/sched.h>
+#include "../../../android/binder_internal.h"
+#include "../../../../kernel/sched/sched.h"
 #include <linux/reciprocal_div.h>
 
 #include <trace/hooks/binder.h>
@@ -17,7 +17,7 @@
 #include <trace/events/task.h>
 #include <trace/events/power.h>
 
-#include <../kernel/oplus_cpu/sched/sched_assist/sa_common.h>
+#include "../sched_assist/sa_common.h"
 #include "frame_boost.h"
 #include "cluster_boost.h"
 #include "frame_debug.h"
