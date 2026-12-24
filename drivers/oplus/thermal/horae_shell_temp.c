@@ -79,10 +79,10 @@ static int horae_shell_probe(struct platform_device *pdev)
 		return -ENOMEM;
 	}
 
-	result = ida_simple_get(&shell_temp_ida, 0, 0, GFP_KERNEL);
+	result = ida_simple_get(&shell_temp_ida, 0, SHELL_MAX, GFP_KERNEL);
 	if (result < 0) {
-		pr_err("genernal horae id failed\n");
-		ret = -EINVAL;
+		pr_err("no shell id left, err=%d\n", result);
+		ret = result;
 		goto err_free_mem;
 	}
 
