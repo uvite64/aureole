@@ -1350,12 +1350,23 @@ int get_grp(struct task_struct *p)
 static inline void do_boost_kill_task(struct task_struct *p)
 {
 	int is_32bit = test_ti_thread_flag(&p->thread_info, TIF_32BIT);
+	struct rq_flags rf;
+	struct rq *rq;
 
 	set_user_nice(p, -20);
-	if (!is_32bit) {
+	if (is_32bit)
+		return;
+
+	/*
+	 * set_cpus_allowed_ptr() may sleep. The runqueues of the RT and
+	 * deadline tasks depend on nr_cpus_allowed, leave these tasks alone.
+	 */
+	rq = task_rq_lock(p, &rf);
+	if (test_task_is_fair(p)) {
 		cpumask_copy(&p->cpus_mask, cpu_possible_mask);
 		p->nr_cpus_allowed = cpumask_weight(cpu_possible_mask);
 	}
+	task_rq_unlock(rq, p, &rf);
 }
 
 void android_vh_do_send_sig_handler(void *unused, int sig, struct task_struct *cur, struct task_struct *p)
