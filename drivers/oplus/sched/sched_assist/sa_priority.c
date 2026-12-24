@@ -3,7 +3,7 @@
  * Copyright (C) 2020 Oplus. All rights reserved.
  */
 
-#include <kernel/sched/sched.h>
+#include "../../../../kernel/sched/sched.h"
 #include <linux/math64.h>
 #include <linux/sched.h>
 

@@ -15,8 +15,8 @@
 #include <linux/sched/topology.h>
 #include <linux/sched/task.h>
 
-#include <kernel/sched/sched.h>
-#include <fs/proc/internal.h>
+#include "../../../../kernel/sched/sched.h"
+#include "../../../../fs/proc/internal.h"
 #include <linux/signal.h>
 #include <linux/cpufeature.h>
 #include <linux/thread_info.h>
@@ -26,7 +26,7 @@
 
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
-#include <../kernel/oplus_cpu/sched/frame_boost/frame_group.h>
+#include "../frame_boost/frame_group.h"
 #endif
 
 #include "sched_assist.h"
@@ -43,7 +43,7 @@
 #include "sa_exec.h"
 
 #define CREATE_TRACE_POINTS
-#include <trace_sched_assist.h>
+#include "trace_sched_assist.h"
 
 #define MS_TO_NS (1000000)
 #define MAX_INHERIT_GRAN ((u64)(64 * MS_TO_NS))

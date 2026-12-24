@@ -16,3 +16,37 @@ config OPLUS_FEATURE_FRAME_BOOST
 
 	  To compile this driver as a module, choose M here: the module
 	  will be called oplus_bsp_frame_boost.
+
+config OPLUS_FEATURE_SCHED_ASSIST
+	tristate "Scheduler support for ux tasks"
+	depends on ARM64 && SMP && CGROUP_SCHED && PROC_FS && PROFILING
+	depends on ANDROID_VENDOR_HOOKS && ANDROID_VENDOR_OEM_DATA
+	depends on OPLUS_FEATURE_FRAME_BOOST || OPLUS_FEATURE_FRAME_BOOST=n
+	depends on m
+	help
+	  Lets userspace mark the threads which matter to the user, such as
+	  the main and render thread of the app in the foreground, as ux
+	  tasks. They run before the other fair tasks of a CPU, for a limited
+	  time, and are placed on CPUs which are not busy with a realtime or
+	  another ux task.
+
+	  The userspace of ColorOS, OxygenOS and realme UI controls this with
+	  the files in /proc/oplus_scheduler/sched_assist.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called oplus_bsp_sched_assist. It can not be unloaded.
+
+config LOCKING_PROTECT
+	bool "Do not preempt the holders of a kernel lock"
+	depends on OPLUS_FEATURE_SCHED_ASSIST
+	help
+	  A task which is preempted while it holds a mutex, rwsem, futex or
+	  a percpu rwsem delays all of the tasks waiting for the lock. Let it
+	  run for a few more ticks, until it releases the lock.
+
+config OPLUS_CPU_AUDIO_PERF
+	bool "Scheduler support for audio threads"
+	depends on OPLUS_FEATURE_SCHED_ASSIST
+	help
+	  Handles the threads of an app which uses the low latency audio path
+	  as ux tasks when they are close to their deadline.

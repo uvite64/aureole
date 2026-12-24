@@ -10,7 +10,7 @@
 #include <linux/vmalloc.h>
 #include <asm/barrier.h>
 #include <uapi/linux/sched/types.h>
-#include <kernel/sched/sched.h>
+#include "../../../../kernel/sched/sched.h"
 #include "sa_oemdata.h"
 #include "sched_assist.h"
 #include "sa_common.h"

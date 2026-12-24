@@ -6,7 +6,7 @@
 #ifndef _OPLUS_SA_PRIORITY_H_
 #define _OPLUS_SA_PRIORITY_H_
 
-#include "linux/sched.h"
+#include <linux/sched.h>
 
 #define ENABLE_PRESET_VRUNTIME 1
 

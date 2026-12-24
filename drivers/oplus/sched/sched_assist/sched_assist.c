@@ -7,7 +7,7 @@
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/version.h>
-#include <kernel/sched/sched.h>
+#include "../../../../kernel/sched/sched.h"
 #include <trace/hooks/cgroup.h>
 #include <trace/hooks/signal.h>
 

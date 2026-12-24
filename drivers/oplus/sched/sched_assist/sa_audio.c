@@ -11,7 +11,7 @@
 #include <linux/seq_file.h>
 #include <linux/slab.h>
 #include <linux/list.h>
-#include <kernel/sched/sched.h>
+#include "../../../../kernel/sched/sched.h"
 
 #include "sa_common.h"
 #include "sa_audio.h"

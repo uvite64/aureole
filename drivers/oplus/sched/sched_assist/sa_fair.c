@@ -8,16 +8,16 @@
 #include "sa_common.h"
 #include "sa_fair.h"
 #include "sa_priority.h"
-#include <kernel/sched/sched.h>
+#include "../../../../kernel/sched/sched.h"
 #include <linux/list.h>
-#include <include/linux/sched.h>
+#include <linux/sched.h>
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
-#include <../kernel/oplus_cpu/sched/frame_boost/frame_group.h>
+#include "../frame_boost/frame_group.h"
 #endif
 
 
 
-#include <trace_sched_assist.h>
+#include "trace_sched_assist.h"
 #ifdef CONFIG_LOCKING_PROTECT
 #include "sched_assist_locking.h"
 #endif

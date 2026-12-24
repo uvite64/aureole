@@ -21,7 +21,7 @@
 #include <linux/osq_lock.h>
 #include <linux/sched_clock.h>
 #include <linux/jiffies.h>
-#include <../kernel/sched/sched.h>
+#include "../../../../kernel/sched/sched.h"
 #include <trace/hooks/vendor_hooks.h>
 #include <trace/hooks/sched.h>
 #include <trace/hooks/dtask.h>
@@ -36,7 +36,7 @@
 #include <trace/hooks/sys.h>
 #include <trace/hooks/mm.h>
 #include "trace_sched_assist.h"
-#include <../../sched/sched_assist/sa_common.h>
+#include "sa_common.h"
 
 bool locking_protect_disable = false;
 
