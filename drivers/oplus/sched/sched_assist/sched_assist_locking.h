@@ -12,8 +12,7 @@ void oplus_replace_locking_task_fair(struct rq *rq,
 void dequeue_locking_thread(struct rq *rq, struct task_struct *p);
 void enqueue_locking_thread(struct rq *rq, struct task_struct *p);
 bool task_inlock(struct oplus_task_struct *ots);
-int sched_assist_locking_init(void);
-void sched_assist_locking_exit(void);
+void sched_assist_locking_init(void);
 void locking_state_systrace_c(unsigned int cpu, struct task_struct *p);
 void locking_tick_hit(struct task_struct *prev, struct task_struct *next);
 bool task_skip_protect(struct task_struct *p);

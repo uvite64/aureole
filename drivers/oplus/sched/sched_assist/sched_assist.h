@@ -11,27 +11,16 @@
 #include <trace/hooks/topology.h>
 #include <trace/events/task.h>
 
-#define REGISTER_TRACE_VH(vender_hook, handler) \
-	{ \
-		ret = register_trace_##vender_hook(handler, NULL); \
-		if (ret) { \
-			ux_err("failed to register_trace_"#vender_hook", ret=%d\n", ret); \
-			return ret; \
-		} \
-	}
+#define REGISTER_TRACE_VH(vender_hook, handler)				\
+({									\
+	int __ret = register_trace_##vender_hook(handler, NULL);	\
+									\
+	if (__ret)							\
+		ux_err("failed to register_trace_"#vender_hook", ret=%d\n", __ret); \
+	__ret;								\
+})
 
-#define UNREGISTER_TRACE_VH(vender_hook, handler) \
-	{ \
-		unregister_trace_##vender_hook(handler, NULL); \
-	}
-
+/* Restricted hooks can not be unregistered */
 #define REGISTER_TRACE_RVH		REGISTER_TRACE_VH
-
-
-#ifdef VENDOR_DEBUG
-#define UNREGISTER_TRACE_RVH	UNREGISTER_TRACE_VH
-#else
-#define UNREGISTER_TRACE_RVH(vender_hook, handler)
-#endif
 
 #endif /* _OPLUS_SCHED_ASSIST_H_ */

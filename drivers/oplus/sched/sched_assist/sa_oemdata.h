@@ -8,6 +8,7 @@
 #define _OPLUS_SA_OEMDATA_H_
 
 int sa_oemdata_init(void);
-void sa_oemdata_deinit(void);
+void sa_oemdata_exit(void);
+void sa_oemdata_attach(void);
 
 #endif /* _OPLUS_SA_OEMDATA_H_ */

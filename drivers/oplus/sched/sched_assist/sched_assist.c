@@ -91,16 +91,28 @@ static void android_rvh_sched_setaffinity_handler(void *unused, struct task_stru
 
 /* Ported from walt.c END */
 
+/*
+ * There is no way back once the first restricted hook is registered: it can
+ * not be unregistered, so the module has to stay. Without one of the other
+ * hooks only the feature behind it is missing.
+ */
 static int register_scheduler_vendor_hooks(void)
 {
 	int ret;
+
+	/* A task has to be taken off the list of ux tasks when it is dequeued */
+	ret = REGISTER_TRACE_RVH(android_rvh_dequeue_task, android_rvh_dequeue_task_handler);
+	if (ret)
+		return ret;
+
+	sa_oemdata_attach();
 
 	/* register vender hook in kernel/sched/fair.c */
 	REGISTER_TRACE_RVH(android_rvh_check_preempt_tick, android_rvh_check_preempt_tick_handler);
 	REGISTER_TRACE_RVH(android_rvh_can_migrate_task, android_rvh_can_migrate_task_handler);
 	REGISTER_TRACE_RVH(android_rvh_post_init_entity_util_avg, android_rvh_post_init_entity_util_avg_handler);
-	REGISTER_TRACE_RVH(android_rvh_enqueue_entity, android_rvh_enqueue_entity_handler);
-	REGISTER_TRACE_RVH(android_rvh_dequeue_entity, android_rvh_dequeue_entity_handler);
+	if (!REGISTER_TRACE_RVH(android_rvh_dequeue_entity, android_rvh_dequeue_entity_handler))
+		REGISTER_TRACE_RVH(android_rvh_enqueue_entity, android_rvh_enqueue_entity_handler);
 
 	REGISTER_TRACE_RVH(android_rvh_check_preempt_wakeup, android_rvh_check_preempt_wakeup_handler);
 	REGISTER_TRACE_RVH(android_rvh_replace_next_task_fair, android_rvh_replace_next_task_fair_handler);
@@ -112,7 +124,6 @@ static int register_scheduler_vendor_hooks(void)
 	REGISTER_TRACE_RVH(android_rvh_find_lowest_rq, android_rvh_find_lowest_rq_handler);
 
 	/* register vender hook in kernel/sched/core.c */
-	REGISTER_TRACE_RVH(android_rvh_dequeue_task, android_rvh_dequeue_task_handler);
 	REGISTER_TRACE_RVH(android_rvh_enqueue_task, android_rvh_enqueue_task_handler);
 	REGISTER_TRACE_RVH(android_rvh_sched_fork, android_rvh_sched_fork_handler);
 	REGISTER_TRACE_RVH(android_rvh_schedule, android_rvh_schedule_handler);
@@ -157,20 +168,27 @@ static int __init oplus_sched_assist_init(void)
 
 	global_sched_assist_enabled |= FEATURE_COMMON;
 
-	sched_assist_init_oplus_rq();
+	ret = sched_assist_init_oplus_rq();
+	if (ret)
+		goto err_oemdata;
+
 	update_ux_sched_cputopo();
 
-	ret = oplus_sched_assist_proc_init();
-	if (ret != 0)
-		return ret;
-
 	ret = register_scheduler_vendor_hooks();
-	if (ret != 0)
-		return ret;
+	if (ret)
+		goto err_rq;
 
+	/* From here on, the module can not be unloaded. */
+	oplus_sched_assist_proc_init();
 	register_profile_event();
 	ux_debug("sched assist init succeed!\n");
 	return 0;
+
+err_rq:
+	sched_assist_exit_oplus_rq();
+err_oemdata:
+	sa_oemdata_exit();
+	return ret;
 }
 
 module_init(oplus_sched_assist_init);

@@ -425,36 +425,49 @@ void hwbinder_systrace_c(unsigned int cpu, int flag)
 	}
 }
 
-void sched_assist_init_oplus_rq(void)
+void sched_assist_exit_oplus_rq(void)
 {
 	int cpu;
-	struct oplus_rq *orq;
 
 	for_each_possible_cpu(cpu) {
-		struct rq *rq = cpu_rq(cpu);
+		struct oplus_rq *orq = (struct oplus_rq *) cpu_rq(cpu)->android_oem_data1;
 
-		if (!rq) {
-			ux_err("failed to init oplus rq(%d)", cpu);
-			continue;
-		}
-		orq = (struct oplus_rq *) rq->android_oem_data1;
+		kfree(orq->ux_list_lock);
+#ifdef CONFIG_LOCKING_PROTECT
+		kfree(orq->locking_list_lock);
+#endif
+		memset(orq, 0, sizeof(*orq));
+	}
+}
+
+int sched_assist_init_oplus_rq(void)
+{
+	int cpu;
+
+	for_each_possible_cpu(cpu) {
+		struct oplus_rq *orq = (struct oplus_rq *) cpu_rq(cpu)->android_oem_data1;
+
+		memset(orq, 0, sizeof(*orq));
 		orq->ux_list = RB_ROOT_CACHED;
 		orq->exec_timeline = RB_ROOT_CACHED;
 		orq->ux_list_lock = kmalloc(sizeof(spinlock_t), GFP_KERNEL);
+		if (!orq->ux_list_lock)
+			goto err;
 		spin_lock_init(orq->ux_list_lock);
-		orq->nr_running = 0;
-		orq->min_vruntime = 0;
-		orq->load_weight = 0;
 #ifdef CONFIG_LOCKING_PROTECT
 		INIT_LIST_HEAD(&orq->locking_thread_list);
 		orq->locking_list_lock = kmalloc(sizeof(spinlock_t), GFP_KERNEL);
+		if (!orq->locking_list_lock)
+			goto err;
 		spin_lock_init(orq->locking_list_lock);
-		orq->rq_locking_task = 0;
 #endif
-
-
 	}
 
+	return 0;
+
+err:
+	sched_assist_exit_oplus_rq();
+	return -ENOMEM;
 }
 
 bool is_task_util_over(struct task_struct *tsk, int threshold)

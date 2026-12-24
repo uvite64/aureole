@@ -98,22 +98,6 @@ void android_vh_free_task_handler(void *unused, struct task_struct *tsk)
 	free_oplus_task_struct(ots);
 }
 
-static int register_oemdata_hooks(void)
-{
-	int ret = 0;
-
-	REGISTER_TRACE_VH(android_vh_dup_task_struct, android_vh_dup_task_struct_handler);
-	REGISTER_TRACE_VH(android_vh_free_task, android_vh_free_task_handler);
-
-	return ret;
-}
-
-static void unregister_oemdata_hooks(void)
-{
-	UNREGISTER_TRACE_VH(android_vh_dup_task_struct, android_vh_dup_task_struct_handler);
-	UNREGISTER_TRACE_VH(android_vh_free_task, android_vh_free_task_handler);
-}
-
 /*
  * NOTE:
  * Initialize the oplus_task_struct here.
@@ -187,21 +171,24 @@ int sa_oemdata_init(void)
 {
 	oplus_task_struct_cachep = kmem_cache_create("oplus_task_struct",
 			sizeof(struct oplus_task_struct), 0,
-			SLAB_PANIC|SLAB_ACCOUNT, init_oplus_task_struct);
+			SLAB_ACCOUNT, init_oplus_task_struct);
 
-	if (!oplus_task_struct_cachep)
-		return -ENOMEM;
-
-	alloc_ots_mem_for_all_threads();
-
-	register_oemdata_hooks();
-
-	return 0;
+	return oplus_task_struct_cachep ? 0 : -ENOMEM;
 }
 
-void __maybe_unused sa_oemdata_deinit(void)
+/* Only before sa_oemdata_attach() */
+void sa_oemdata_exit(void)
 {
-	unregister_oemdata_hooks();
 	kmem_cache_destroy(oplus_task_struct_cachep);
 }
 
+/* Attach the data to all of the tasks */
+void sa_oemdata_attach(void)
+{
+	if (REGISTER_TRACE_VH(android_vh_free_task, android_vh_free_task_handler))
+		return;
+
+	REGISTER_TRACE_VH(android_vh_dup_task_struct, android_vh_dup_task_struct_handler);
+
+	alloc_ots_mem_for_all_threads();
+}

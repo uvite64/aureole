@@ -517,7 +517,8 @@ int get_ux_state(struct task_struct *task);
 
 noinline int tracing_mark_write(const char *buf);
 void hwbinder_systrace_c(unsigned int cpu, int flag);
-void sched_assist_init_oplus_rq(void);
+int sched_assist_init_oplus_rq(void);
+void sched_assist_exit_oplus_rq(void);
 void queue_ux_thread(struct rq *rq, struct task_struct *p, int enqueue);
 
 void inherit_ux_inc(struct task_struct *task, int type);
