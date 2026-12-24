@@ -570,5 +570,18 @@ void android_rvh_can_migrate_task_handler(void *unused, struct task_struct *p, i
 #endif
 }
 
-
-
+/*
+ * Another module may have picked a CPU before, or given up with -1. Without
+ * one, @new_cpu is INT_MAX and the kernel picks a CPU if it is not changed.
+ */
+void android_rvh_find_energy_efficient_cpu_handler(void *unused, struct task_struct *p,
+		int prev_cpu, int sync, int *new_cpu)
+{
+	/* They look at the current tasks of other CPUs. */
+	rcu_read_lock();
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
+	set_frame_group_task_to_perfer_cpu(p, new_cpu);
+#endif
+	set_ux_task_to_prefer_cpu(p, new_cpu);
+	rcu_read_unlock();
+}
