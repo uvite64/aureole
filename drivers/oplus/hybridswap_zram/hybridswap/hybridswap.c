@@ -182,7 +182,7 @@ static void perf_dump_latency(struct hybridswap_record_stage *record,
 
 	if (perf_end_flag)
 		count += snprintf(log + count, (size_t)(DUMP_BUF_LEN - count),
-				  " page %d segment %d speed(bps) %lld threshold %llu",
+				  " page %d segment %d speed(bps) %lld threshold %lu",
 				  record->page_cnt, record->segment_cnt,
 				  perf_calc_speed(record->page_cnt, total_time),
 				  record->warning_threshold);
@@ -731,17 +731,17 @@ static inline ssize_t meminfo_show(struct hybridswap_stat *stat, char *buf, ssiz
 	zram_compressed = atomic64_read(&stat->zram_stored_size);
 	zram_used_pages = atomic64_read(&stat->zram_stored_pages);
 
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n",
+	size += scnprintf(buf + size, len - size, "%-32s %12lu KB\n",
 			  "EST:", eswap_total_pages << (PAGE_SHIFT - 10));
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n",
+	size += scnprintf(buf + size, len - size, "%-32s %12lu KB\n",
 			  "ESU_C:", eswap_compressed_pages << (PAGE_SHIFT - 10));
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n",
+	size += scnprintf(buf + size, len - size, "%-32s %12lu KB\n",
 			  "ESU_O:", eswap_used_pages << (PAGE_SHIFT - 10));
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n",
+	size += scnprintf(buf + size, len - size, "%-32s %12lu KB\n",
 			  "ZST:", zram_total_pags << (PAGE_SHIFT - 10));
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n",
+	size += scnprintf(buf + size, len - size, "%-32s %12lu KB\n",
 			  "ZSU_C:", zram_compressed >> 10);
-	size += scnprintf(buf + size, len - size, "%-32s %12llu KB\n",
+	size += scnprintf(buf + size, len - size, "%-32s %12lu KB\n",
 			  "ZSU_O:", zram_used_pages << (PAGE_SHIFT - 10));
 
 	return size;
@@ -2312,7 +2312,7 @@ struct file *hybridswap_open_bdev(const char *file_name)
 
 	backing_dev = filp_open_block(file_name, O_RDWR|O_LARGEFILE, 0);
 	if (unlikely(IS_ERR(backing_dev))) {
-		log_err("open the %s failed! eno = %lld\n",
+		log_err("open the %s failed! eno = %ld\n",
 			file_name, PTR_ERR(backing_dev));
 		backing_dev = NULL;
 		return NULL;
@@ -2688,7 +2688,7 @@ ssize_t hybridswap_quota_day_show(struct device *dev,
 {
 	int len = 0;
 
-	len = sprintf(buf, "%llu\n", hybridswap_quota_day());
+	len = sprintf(buf, "%lu\n", hybridswap_quota_day());
 
 	return len;
 }
@@ -4892,7 +4892,7 @@ static int hybridswap_permcg_reclaim(struct mem_cgroup *memcg,
 	atomic64_inc(&hybs->hybridswap_outcnt);
 
 out:
-	log_info("memcg %s %lu %lu reclaim_in %lu KB eswap %lu zram %lu %d\n",
+	log_info("memcg %s %lu %lu reclaim_in %lu KB eswap %lld zram %lld %d\n",
 		 hybs->name, require_size_before, require_size,
 		 (require_size_before - require_size) >> 10,
 		 atomic64_read(&hybs->hybridswap_stored_size),

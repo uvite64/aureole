@@ -480,7 +480,7 @@ static ssize_t mem_cgroup_force_shrink_anon(struct kernfs_open_file *of,
 					  batch, true);
 	current->flags &= ~PF_SHRINK_ANON;
 
-	log_info("%s try to reclaim %d pages and reclaim %d pages\n",
+	log_info("%s try to reclaim %lu pages and reclaim %lu pages\n",
 		 MEMCGRP_ITEM(memcg, name), nr_need_reclaim, nr_reclaimed);
 	return nbytes;
 }
@@ -499,7 +499,7 @@ static ssize_t mem_cgroup_force_shrink_file(struct kernfs_open_file *of,
 	nr_reclaimed = force_shrink_batch(memcg, nr_need_reclaim,
 					  batch, false);
 
-	log_info("%s try to reclaim %d pages and reclaim %d pages\n",
+	log_info("%s try to reclaim %lu pages and reclaim %lu pages\n",
 		 MEMCGRP_ITEM(memcg, name), nr_need_reclaim, nr_reclaimed);
 	return nbytes;
 }

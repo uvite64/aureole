@@ -684,7 +684,7 @@ static int swapd_single_memcg_param_show(struct seq_file *m, void *v)
 	if (!hybs)
 		return -EINVAL;
 
-	seq_printf(m, "memcg score: %lu\n",
+	seq_printf(m, "memcg score: %lld\n",
 			atomic64_read(&hybs->app_score));
 	seq_printf(m, "memcg ub_mem2zram_ratio: %u\n",
 			atomic_read(&hybs->ub_mem2zram_ratio));
@@ -964,7 +964,7 @@ static bool get_hs_swap_anon_refault_status(void)
 	if (ratio > get_hs_swap_anon_refault_threshold_value())
 		return true;
 
-	log_info("current %llu t %llu last %llu t %llu ratio %llu refault_ratio %llu\n",
+	log_info("current %llu t %llu last %llu t %lu ratio %llu refault_ratio %llu\n",
 			cur_anon_pagefault, cur_time,
 			hs_swap_last_anon_pagefault, last_anon_snapshot_time,
 			ratio,
@@ -1460,7 +1460,7 @@ static inline u64 calc_shrink_ratio(pg_data_t *pgdat)
 			hybs->can_reclaimed = 0;
 		else
 			hybs->can_reclaimed = can_reclaimed - (nr_zram + nr_eswap);
-		log_info("memcg %s can_reclaimed %lu nr_anon %lu zram %lu eswap %lu total %lu ratio %lu thresh %lu\n",
+		log_info("memcg %s can_reclaimed %lld nr_anon %lld zram %lld eswap %lld total %lld ratio %lld thresh %lld\n",
 				hybs->name, page_to_kb(hybs->can_reclaimed),
 				page_to_kb(nr_anon), page_to_kb(nr_zram),
 				page_to_kb(nr_eswap), page_to_kb(total),
@@ -1541,7 +1541,7 @@ static unsigned long swapd_shrink_anon(pg_data_t *pgdat,
 	}
 
 out:
-	log_info("total_reclaim %lu nr_to_reclaim %lu from memcg %lu total_can_reclaimed %lu\n",
+	log_info("total_reclaim %lu nr_to_reclaim %lu from memcg %lu total_can_reclaimed %llu\n",
 			page_to_kb(nr_reclaimed), page_to_kb(nr_to_reclaim),
 			reclaim_memcg_cnt, page_to_kb(total_can_reclaimed));
 	return nr_reclaimed;
@@ -1712,7 +1712,7 @@ do_eswap:
 				count_swapd_event(SWAPD_SWAPOUT);
 				last_reclaimin_jiffies = jiffies;
 #endif
-				log_dbg("SWAPD_SWAPOUT curr %llu avail %llu size %lu maybe swapout %lu\n",
+				log_dbg("SWAPD_SWAPOUT curr %llu avail %llu size %llu maybe swapout %llu\n",
 						curr_buffers, avail,
 						size / SZ_1M, swapout_size / SZ_1M);
 			} else  {
