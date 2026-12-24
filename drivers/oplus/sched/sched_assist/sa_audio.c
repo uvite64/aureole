@@ -25,8 +25,6 @@ int sa_audio_debug_enable;
 int sa_audio_threshold_util = 51;
 
 u64 perf_timer_slack_ns = 50000;
-struct proc_dir_entry *audio_dir;
-struct proc_dir_entry *audio_dir_parent;
 struct list_head *debug_pids;
 DEFINE_MUTEX(debug_pids_mutex);
 
@@ -374,60 +372,31 @@ static const struct proc_ops proc_threshold_util_fops = {
 	.proc_lseek		= default_llseek,
 };
 
-int oplus_sched_assist_audio_proc_init(struct proc_dir_entry *dir)
-{
-	struct proc_dir_entry *proc_node;
+static const struct {
+	const char *name;
+	const struct proc_ops *ops;
+} audio_files[] = {
+	{ "enable",		&proc_enable_fops },
+	{ "debug",		&proc_debug_fops },
+	{ "status",		&proc_status_fops },
+	{ "threshold_util",	&proc_threshold_util_fops },
+};
 
-	audio_dir_parent = dir;
-	audio_dir = proc_mkdir("audio", audio_dir_parent);
+void oplus_sched_assist_audio_proc_init(struct proc_dir_entry *dir)
+{
+	struct proc_dir_entry *audio_dir;
+	int i;
+
+	audio_dir = proc_mkdir("audio", dir);
 	if (!audio_dir) {
 		ux_err("failed to create proc dir audio\n");
-		goto err_creat_d_audio;
+		return;
 	}
 
-	proc_node = proc_create("enable", 0666, audio_dir, &proc_enable_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node enable\n");
-		goto err_creat_audio_enable;
+	for (i = 0; i < ARRAY_SIZE(audio_files); i++) {
+		if (!proc_create(audio_files[i].name, 0666, audio_dir, audio_files[i].ops))
+			ux_err("failed to create proc node %s\n", audio_files[i].name);
 	}
-
-	proc_node = proc_create("debug", 0666, audio_dir, &proc_debug_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node debug\n");
-		goto err_creat_audio_debug;
-	}
-	if (sa_audio_debug_enable && !pids_init())
-		goto err_creat_audio_debug;
-
-	proc_node = proc_create("status", 0666, audio_dir, &proc_status_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node debug\n");
-		goto err_creat_audio_status;
-	}
-
-	proc_node = proc_create("threshold_util", 0666, audio_dir, &proc_threshold_util_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node threshold_util\n");
-		goto err_creat_audio_threshold_util;
-	}
-
-	return 0;
-err_creat_audio_threshold_util:
-	remove_proc_entry("threshold_util", audio_dir);
-err_creat_audio_status:
-	remove_proc_entry("debug", audio_dir);
-err_creat_audio_debug:
-	remove_proc_entry("enable", audio_dir);
-err_creat_audio_enable:
-	remove_proc_entry("audio", audio_dir_parent);
-err_creat_d_audio:
-	return -ENOENT;
-}
-
-void oplus_sched_assist_audio_proc_remove(struct proc_dir_entry *dir)
-{
-	remove_proc_entry("enable", audio_dir);
-	remove_proc_entry("audio", audio_dir_parent);
 }
 
 static void set_sched_boost(struct task_struct *p, bool enable)

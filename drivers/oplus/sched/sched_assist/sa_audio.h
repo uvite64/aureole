@@ -7,8 +7,7 @@
 #ifndef _OPLUS_SA_AUDIO_H_
 #define _OPLUS_SA_AUDIO_H_
 
-int oplus_sched_assist_audio_proc_init(struct proc_dir_entry *dir);
-void oplus_sched_assist_audio_proc_remove(struct proc_dir_entry *dir);
+void oplus_sched_assist_audio_proc_init(struct proc_dir_entry *dir);
 void oplus_sched_assist_audio_perf_set_status(int status);
 void oplus_sched_assist_audio_latency_sensitive(struct task_struct *t, bool *latency_sensitive);
 void oplus_sched_assist_audio_time_slack(struct task_struct *task);

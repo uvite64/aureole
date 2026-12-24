@@ -977,112 +977,45 @@ static const struct proc_ops proc_lowend_plat_opt_fops = {
 	.proc_lseek		= default_llseek,
 };
 
+static const struct {
+	const char *name;
+	const struct proc_ops *ops;
+} sched_assist_files[] = {
+	{ "debug_enabled",		&proc_debug_enabled_fops },
+	{ "sched_assist_enabled",	&proc_sched_assist_enabled_fops },
+	{ "sched_assist_scene",		&proc_sched_assist_scene_fops },
+	{ "ux_task",			&proc_ux_task_fops },
+	{ "ux_task_app",		&proc_ux_task_app_fops },
+	{ "im_flag",			&proc_im_flag_fops },
+	{ "im_flag_app",		&proc_im_flag_app_fops },
+	{ "sched_impt_task",		&proc_sched_impt_task_fops },
+	{ "lowend_plat_opt",		&proc_lowend_plat_opt_fops },
+};
 
-int oplus_sched_assist_proc_init(void)
+void oplus_sched_assist_proc_init(void)
 {
-	struct proc_dir_entry *proc_node;
+	int i;
 
 	d_oplus_scheduler = proc_mkdir(OPLUS_SCHEDULER_PROC_DIR, NULL);
 	if (!d_oplus_scheduler) {
 		ux_err("failed to create proc dir oplus_scheduler\n");
-		goto err_creat_d_oplus_scheduler;
+		return;
 	}
 
 	d_sched_assist = proc_mkdir(OPLUS_SCHEDASSIST_PROC_DIR, d_oplus_scheduler);
 	if (!d_sched_assist) {
 		ux_err("failed to create proc dir sched_assist\n");
-		goto err_creat_d_sched_assist;
+		return;
 	}
 
-	proc_node = proc_create("debug_enabled", 0666, d_sched_assist, &proc_debug_enabled_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node debug_enabled\n");
-		goto err_creat_debug_enabled;
-	}
-
-	proc_node = proc_create("sched_assist_enabled", 0666, d_sched_assist, &proc_sched_assist_enabled_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node sched_assist_enabled\n");
-		goto err_creat_sched_assist_enabled;
-	}
-
-	proc_node = proc_create("sched_assist_scene", 0666, d_sched_assist, &proc_sched_assist_scene_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node sched_assist_scene\n");
-		goto err_creat_sched_assist_scene;
-	}
-
-	proc_node = proc_create("ux_task", 0666, d_sched_assist, &proc_ux_task_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node ux_task\n");
-		goto err_creat_ux_task;
-	}
-
-	proc_node = proc_create("ux_task_app", 0666, d_sched_assist, &proc_ux_task_app_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node ux_task_app\n");
-		goto err_creat_ux_task;
-	}
-
-	proc_node = proc_create("im_flag", 0666, d_sched_assist, &proc_im_flag_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node im_flag\n");
-		remove_proc_entry("im_flag", d_sched_assist);
-	}
-
-	proc_node = proc_create("im_flag_app", 0666, d_sched_assist, &proc_im_flag_app_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node im_flag_app\n");
-		remove_proc_entry("im_flag_app", d_sched_assist);
-	}
-
-	proc_node = proc_create("sched_impt_task", 0666, d_sched_assist, &proc_sched_impt_task_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node sched_impt_task\n");
-		remove_proc_entry("sched_impt_task", d_sched_assist);
-	}
-
-	proc_node = proc_create("lowend_plat_opt", 0666, d_sched_assist, &proc_lowend_plat_opt_fops);
-	if (!proc_node) {
-		ux_err("failed to create proc node lowend_plat_opt\n");
-		remove_proc_entry("lowend_plat_opt", d_sched_assist);
+	for (i = 0; i < ARRAY_SIZE(sched_assist_files); i++) {
+		if (!proc_create(sched_assist_files[i].name, 0666, d_sched_assist,
+				 sched_assist_files[i].ops))
+			ux_err("failed to create proc node %s\n",
+			       sched_assist_files[i].name);
 	}
 
 #ifdef CONFIG_OPLUS_CPU_AUDIO_PERF
 	oplus_sched_assist_audio_proc_init(d_sched_assist);
 #endif
-
-
-
-	return 0;
-
-err_creat_ux_task:
-	remove_proc_entry("sched_assist_scene", d_sched_assist);
-
-err_creat_sched_assist_scene:
-	remove_proc_entry("sched_assist_enabled", d_sched_assist);
-
-err_creat_sched_assist_enabled:
-	remove_proc_entry("debug_enabled", d_sched_assist);
-
-err_creat_debug_enabled:
-	remove_proc_entry(OPLUS_SCHEDASSIST_PROC_DIR, d_oplus_scheduler);
-
-err_creat_d_sched_assist:
-	remove_proc_entry(OPLUS_SCHEDULER_PROC_DIR, NULL);
-
-err_creat_d_oplus_scheduler:
-	return -ENOENT;
 }
-
-void oplus_sched_assist_proc_deinit(void)
-{
-
-	remove_proc_entry("ux_task", d_sched_assist);
-	remove_proc_entry("sched_assist_scene", d_sched_assist);
-	remove_proc_entry("sched_assist_enabled", d_sched_assist);
-	remove_proc_entry("lowend_plat_opt", d_sched_assist);
-	remove_proc_entry(OPLUS_SCHEDASSIST_PROC_DIR, d_oplus_scheduler);
-	remove_proc_entry(OPLUS_SCHEDULER_PROC_DIR, NULL);
-}
-
