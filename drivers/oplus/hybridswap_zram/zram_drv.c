@@ -1803,6 +1803,12 @@ static ssize_t reset_store(struct device *dev,
 		return -EINVAL;
 
 	zram = dev_to_zram(dev);
+#ifdef CONFIG_HYBRIDSWAP_CORE
+	/* The tables of HybridSwap are made for the current disksize */
+	if (READ_ONCE(zram->backing_dev))
+		return -EBUSY;
+#endif
+
 	bdev = bdget_disk(zram->disk, 0);
 	if (!bdev)
 		return -ENOMEM;
