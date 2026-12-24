@@ -177,9 +177,11 @@ static const struct proc_ops proc_swappiness_para_ops = {
 
 static int __init create_swappiness_para_proc(void)
 {
-	para_entry = proc_create("swappiness_para", 0644, oplus_mem_proc_dir,
+	para_entry = proc_create("swappiness_para", 0664, oplus_mem_proc_dir,
 				 &proc_swappiness_para_ops);
 	if (para_entry) {
+		/* the system user of Android */
+		proc_set_user(para_entry, GLOBAL_ROOT_UID, KGIDT_INIT(1000));
 		pr_info("Register swappiness_para interface passed.\n");
 		return 0;
 	}
