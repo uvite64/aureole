@@ -65,3 +65,19 @@ config UA_KERNEL_CPU_IOCTL
 
 	  To compile this driver as a module, choose M here: the module
 	  will be called ua_cpu_ioctl.
+
+# Starts the drivers above when they are built in
+config OPLUS_SCHED_LATE_START
+	def_bool OPLUS_FEATURE_FRAME_BOOST=y || OPLUS_FEATURE_SCHED_ASSIST=y || UA_KERNEL_CPU_IOCTL=y
+
+config OPLUS_SCHED_WAIT_MODULES
+	string "Modules to wait for before the built-in drivers start"
+	depends on OPLUS_SCHED_LATE_START
+	help
+	  The scheduler modules of the SoC vendor use some of the same vendor
+	  hooks. The driver which registers a hook last decides, for example on
+	  which CPU a task wakes up, so these modules have to come first.
+
+	  This is a list of names, separated by spaces, with _ instead of -.
+	  The drivers start once all of these modules are loaded, and not at
+	  all if one is missing. They start at boot if the list is empty.
