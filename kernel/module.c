@@ -3570,6 +3570,11 @@ static char *custom_module_blacklist[] = {
 #if IS_BUILTIN(CONFIG_ZSMALLOC)
     "zsmalloc",
 #endif
+#if IS_BUILTIN(CONFIG_HYBRIDSWAP_ZRAM)
+    "zram",
+    /* swap file driver of Transsion, needs the zram of the vendor */
+    "memfusion",
+#endif
 #if IS_BUILTIN(CONFIG_MQ_IOSCHED_ADIOS)
     "adios",
 #endif
