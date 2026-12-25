@@ -9,6 +9,12 @@ in drivers/oplus/hybridswap_zram and replaces the in-tree zram driver, so
 ``CONFIG_ZRAM`` has to be off. Without ``CONFIG_HYBRIDSWAP`` it is a plain zram,
 see Documentation/admin-guide/blockdev/zram.rst.
 
+If the driver is built into the kernel, loading ``zram.ko`` and ``zsmalloc.ko``
+from the vendor partitions does nothing and returns success. Recovery needs
+that, since it does not boot if one of its modules can't be loaded. The same
+goes for ``memfusion.ko`` of Transsion, which only works with the zram of the
+vendor.
+
 It moves anonymous memory in two steps:
 
 1. The ``hybridswapd`` thread compresses pages into zram before the memory gets
@@ -112,7 +118,7 @@ Limitations
 - Only use the device for swap. Pages in the eswap can't be read through a file
   system on top of zram.
 - As soon as the backing device is set, the zram device can't be reset any more.
-- The module can't be unloaded, its cgroup files can't be removed.
+- As a module it can't be unloaded, its cgroup files can't be removed.
 - The parts which need the other drivers of OPLUS are off: hybridswapd doesn't
   stop when the display is off, and it doesn't know which app is in the
   foreground. Give that one a low score and a mem2zram of 0.
