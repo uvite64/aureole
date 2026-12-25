@@ -53,7 +53,6 @@ config UA_KERNEL_CPU_IOCTL
 	tristate "Userspace interface of the frame groups"
 	depends on INPUT=y && PROC_FS
 	depends on OPLUS_FEATURE_FRAME_BOOST || OPLUS_FEATURE_FRAME_BOOST=n
-	depends on m
 	help
 	  Adds the files in /proc/oplus_frame_boost, /proc/oplus_cpu and
 	  /proc/oplus_touch_boost. The performance daemons and the graphics

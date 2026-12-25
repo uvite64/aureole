@@ -14,6 +14,7 @@
 #include "../frame_boost/frame_boost.h"
 #endif
 
+#include "../late_start.h"
 #include "frame_ioctl.h"
 #include "touch_ioctl.h"
 #include "ua_ioctl_common.h"
@@ -122,7 +123,7 @@ static const struct proc_ops cpu_ioctrl_fops = {
 #endif
 };
 
-static int __init ioctl_common_init(void)
+static int __late_start ioctl_common_init(void)
 {
 	int ret;
 
@@ -167,7 +168,7 @@ static void __exit ioctl_common_exit(void)
 	proc_remove(ua_common_proc);
 }
 
-module_init(ioctl_common_init);
+oplus_sched_init(ioctl_common_init);
 module_exit(ioctl_common_exit);
 
 MODULE_LICENSE("GPL v2");
