@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 config CRYPTO_ZSTDN
-	tristate "Zstd 1.4.10 compression algorithm (zstdn)"
-	depends on CRYPTO && m
+	tristate "Zstd compression algorithm for zram (zstdn)"
+	depends on CRYPTO
 	select CRYPTO_ALGAPI
 	select CRYPTO_ACOMP2
+	select ZSTD_COMPRESS
+	select ZSTD_DECOMPRESS
 	help
-	  This registers zstd 1.4.10 with the crypto API as "zstdn". It is
-	  faster than the zstd 1.3 of lib/zstd, which "zstd" uses, and it
-	  can be selected in comp_algorithm of a zram device.
-
-	  This is a module only, since its symbols clash with lib/zstd when
-	  both are built in.
+	  This registers the zstd of the kernel with the crypto API as "zstdn"
+	  too, which is the name that the userspace of OPLUS writes to
+	  comp_algorithm of a zram device. It always uses the fastest regular
+	  level, 1, while "zstd" has a parameter for it.
 
 	  To compile this driver as a module, choose M here: the module
 	  will be called crypto_zstdn.

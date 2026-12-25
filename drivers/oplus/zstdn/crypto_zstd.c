@@ -13,7 +13,7 @@
 #include <linux/module.h>
 #include <linux/net.h>
 #include <linux/vmalloc.h>
-#include "zstd.h"
+#include <linux/zstd.h>
 #include <crypto/internal/scompress.h>
 
 
