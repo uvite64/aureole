@@ -11,6 +11,7 @@
 #include <trace/hooks/cgroup.h>
 #include <trace/hooks/signal.h>
 
+#include "../late_start.h"
 #include "sched_assist.h"
 #include "sa_common.h"
 #include "sa_sysfs.h"
@@ -156,7 +157,7 @@ static int register_scheduler_vendor_hooks(void)
 	BUILD_BUG_ON(sizeof(ostruct) > (sizeof(u64) *		\
 		ARRAY_SIZE(((kstruct *)0)->android_oem_data1)))
 
-static int __init oplus_sched_assist_init(void)
+static int __late_start oplus_sched_assist_init(void)
 {
 	int ret;
 
@@ -192,7 +193,7 @@ err_oemdata:
 	return ret;
 }
 
-module_init(oplus_sched_assist_init);
+oplus_sched_init(oplus_sched_assist_init);
 
 MODULE_DESCRIPTION("Oplus Sched Assist Vender Hooks Driver");
 MODULE_LICENSE("GPL v2");

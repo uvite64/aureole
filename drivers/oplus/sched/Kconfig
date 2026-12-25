@@ -21,7 +21,6 @@ config OPLUS_FEATURE_SCHED_ASSIST
 	depends on ARM64 && SMP && CGROUP_SCHED && PROC_FS && PROFILING
 	depends on ANDROID_VENDOR_HOOKS && ANDROID_VENDOR_OEM_DATA
 	depends on OPLUS_FEATURE_FRAME_BOOST || OPLUS_FEATURE_FRAME_BOOST=n
-	depends on m
 	help
 	  Lets userspace mark the threads which matter to the user, such as
 	  the main and render thread of the app in the foreground, as ux
