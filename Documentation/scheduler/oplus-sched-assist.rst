@@ -19,6 +19,10 @@ The drivers only use vendor hooks. Load them in this order, and after the
 scheduler module of the SoC vendor: both choose a CPU for a task which wakes
 up, and the last one decides. The first two can not be unloaded.
 
+They can also be built into the kernel. Then they start on their own once all
+of the modules in CONFIG_OPLUS_SCHED_WAIT_MODULES are loaded, and the kernel log
+says ``oplus_sched: started``. Until then the files below do not exist.
+
 Sched assist
 ============
 
