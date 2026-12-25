@@ -8,6 +8,7 @@
 #include <linux/module.h>
 #include <linux/version.h>
 
+#include "../late_start.h"
 #include "frame_boost.h"
 
 
@@ -40,7 +41,7 @@ EXPORT_SYMBOL_GPL(fbg_get_stune_boost);
 /******************
  * moduler function
  *******************/
-static int __init oplus_frame_boost_init(void)
+static int __late_start oplus_frame_boost_init(void)
 {
 	int ret = 0;
 
@@ -69,6 +70,6 @@ out:
 	return ret;
 }
 
-module_init(oplus_frame_boost_init);
+oplus_sched_init(oplus_frame_boost_init);
 MODULE_DESCRIPTION("Oplus Frame Boost Moduler");
 MODULE_LICENSE("GPL v2");

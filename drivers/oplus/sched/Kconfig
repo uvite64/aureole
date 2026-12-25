@@ -3,7 +3,6 @@ config OPLUS_FEATURE_FRAME_BOOST
 	tristate "Frame groups"
 	depends on ARM64 && SMP && UCLAMP_TASK && PROC_SYSCTL && ANDROID_BINDER_IPC
 	depends on ANDROID_VENDOR_HOOKS && ANDROID_VENDOR_OEM_DATA
-	depends on m
 	help
 	  Tracks the load of the threads which take part in drawing a frame as
 	  a group, such as the main and render thread of the app in the
